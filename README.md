@@ -1,20 +1,34 @@
 # GridGuard for QNX: a real-time power protection driver
 
-GridGuard began as my ESP32 final-year project for electricity monitoring.
-This repository moves the *protection* part, deciding when a circuit must be
-cut, onto **QNX 8.0**. On QNX it runs as a user-space **resource manager**
-that exposes the circuit as `/dev/gridguard`. Overload and short-circuit
-alarms reach the relay controller through **kernel message passing**, and
-no part of the alarm path polls.
+**Problem.** A circuit breaker has one job: cut a short circuit within
+milliseconds, every time, whatever else is happening. Smart energy devices
+increasingly run that decision in software, on the same CPU as dashboards,
+logging and network stacks. On a general-purpose OS the protection logic is
+only as fast as the busiest moment on the box.
+
+**What I built.** GridGuard began as my ESP32 final-year project for
+electricity monitoring. This repository moves the *protection* layer onto
+**QNX 8.0**. It runs as a user-space **resource manager** that exposes the
+circuit as `/dev/gridguard`, samples at 1 kHz from a kernel timer pulse, and
+pushes trip alarms to the relay controller through **kernel message
+passing**. The alarm path never polls. The driver starts at boot from a
+customised QNX image, then drops to an unprivileged user with every
+`procmgr` ability locked.
+
+**Result, measured on QNX 8.0:** 1,200 forced short circuits over three
+runs. Every alarm was delivered. Detection to relay averaged **22–25 µs
+idle** and **46–49 µs with every CPU saturated**, and the worst case stayed
+**under 0.5 ms**, against the 10 ms half-cycle of 50 Hz mains.
 
 ```
  ESP32 + INA219 ──UDP──┐                          QNX 8.0 target
- (or built-in sim)     │   ┌───────────────────── gridguardd (resource manager) ─┐
-                       └──►│ gg-udp thread ─► latest V,I                         │
+ (or tools/udp_sender) │   ┌──────── gridguardd (resource manager, uid 520) ─────┐
+ or built-in sim       └──►│ gg-udp thread ─► latest V,I (+ stale watchdog)       │
                            │                    │                                │
                            │ kernel timer ──pulse──► gg-sampler  SCHED_FIFO 50   │
                            │  (1 kHz)               ├ instant trip  I > 15 A     │
                            │                        ├ I²t thermal trip           │
+                           │                        ├ sensor-silent trip         │
                            │                        └ MsgDeliverEvent() ────┐    │
                            │ /dev/gridguard  read / write / devctl          │    │
                            └────────▲───────────────────────────────────────┼────┘
@@ -24,48 +38,102 @@ no part of the alarm path polls.
 
 ## Why this needs a real-time OS
 
-A breaker-style protection function has a hard deadline. A short circuit
-must be acted on within milliseconds whatever else the CPU is doing:
-logging, a dashboard, an OTA update, a runaway process. On a general-purpose
-OS, protection logic shares the CPU with everything else. On QNX:
+* The sampler is a `SCHED_FIFO` thread woken by a kernel timer **pulse**, so
+  it preempts all lower-priority work at once.
+* The alarm is a **pulse delivered by the kernel** straight to the relay
+  thread, which runs at the priority it asked for in its `sigevent`.
+* The driver is an ordinary process (microkernel). A bug in it cannot
+  corrupt the kernel, and a crashed dashboard cannot stop the protection.
+* `ggmon -b` measures detection to relay, and `ggload` saturates every CPU
+  while it runs. With full load the average roughly doubles, but the worst
+  case stays bounded (see [Results](#results)).
 
-* the sampler is a `SCHED_FIFO` thread woken by a kernel timer **pulse**, so
-  it preempts all lower-priority work at once;
-* the alarm is a **pulse delivered by the kernel** straight to the relay
-  thread, which runs at the priority it asked for in its `sigevent`;
-* the driver is an ordinary process. A bug in it cannot corrupt the kernel,
-  and a crashed dashboard cannot stop the protection.
+## What you get
 
-`ggmon -b` measures the path from fault detection to the relay thread
-running, and `ggload` saturates every CPU while the measurement runs. Results
-on the QNX 8.0 VM are in [Results](#results).
+* **Boots straight into protection:** `scripts/mkimage.sh` builds a QNX 8.0
+  image where `gridguardd` starts at boot, so no login is needed.
+* **One device file for everything:** `cat /dev/gridguard` for a status
+  snapshot, `echo "reset" > /dev/gridguard` for commands, and a typed
+  `devctl()` API for programs.
+* **Three protection curves**, like a real miniature circuit breaker:
+  instantaneous (short circuit), inverse-time I²t (thermal overload), and a
+  fail-safe trip when the sensor goes silent.
+* **Three data sources:** the built-in simulator, UDP from the original
+  ESP32 + INA219 node, or `tools/udp_sender.py` on any PC (Windows, Linux,
+  macOS) to replay overload, short-circuit and sensor-loss scenarios.
+* **Tools:** `ggmon` (live monitor, relay controller, latency benchmark),
+  `ggload` (CPU stress), `scripts/demo.sh` (the whole demo in one script, 32 s).
 
 ## QNX-specific technology used (where to look)
 
 | QNX feature | File / function |
 |---|---|
-| Resource manager (`resmgr_attach`, `iofunc_*`, `dispatch_*`) registers `/dev/gridguard` | [`src/gridguardd.c`](src/gridguardd.c) `main()` |
+| **Resource manager** (`resmgr_attach`, `iofunc_*`, `dispatch_*`) registers `/dev/gridguard` | [`src/gridguardd.c`](src/gridguardd.c) `main()` |
 | Custom `io_read` / `io_write` / `io_devctl` / `io_close_ocb` handlers, `MsgReply`, `resmgr_msgget`, `_RESMGR_PTR` | [`src/gridguardd.c`](src/gridguardd.c) |
 | Custom `devctl()` API built with `__DIOF` / `__DIOT` / `__DION` | [`include/gridguard.h`](include/gridguard.h) |
-| Periodic `timer_create()` delivering a **pulse** to a private channel, `MsgReceivePulse()` | [`src/sampler.c`](src/sampler.c) `sampler_thread()` |
+| **Message passing:** periodic `timer_create()` delivering a **pulse** to a private channel, `MsgReceivePulse()` | [`src/sampler.c`](src/sampler.c) `sampler_thread()` |
 | Server→client notification with `MsgDeliverEvent()` | [`src/sampler.c`](src/sampler.c) `trip_locked()` |
 | Client-side **registered events** (`SIGEV_PULSE_INIT`, `MsgRegisterEvent`) | [`tools/ggmon.c`](tools/ggmon.c) `main()` |
+| **Real-time services:** `SCHED_FIFO` priorities, priority-inheritance mutex, `TimerTimeout()` | [`src/sampler.c`](src/sampler.c) `gg_sampler_start()`, [`src/gridguardd.c`](src/gridguardd.c) `main()`, [`tools/ggmon.c`](tools/ggmon.c) |
 | `ClockCycles()` + `SYSPAGE_ENTRY(qtime)` for µs latency and jitter measurement | [`src/sampler.c`](src/sampler.c), [`tools/ggmon.c`](tools/ggmon.c) |
-| `TimerTimeout()` kernel timeouts on a blocking receive | [`tools/ggmon.c`](tools/ggmon.c) benchmark |
-| `SCHED_FIFO` priorities, priority-inheritance mutex | [`src/sampler.c`](src/sampler.c) `gg_sampler_start()`, [`src/gridguardd.c`](src/gridguardd.c) `main()` |
+| **Security policy:** `procmgr_ability()` deny + lock of every ability, switch to an unprivileged uid | [`src/gridguardd.c`](src/gridguardd.c) `drop_privileges()` |
+| **Startup / boot customization:** `mkqnximage` snippets put the binaries in `/system/bin` and start the driver at boot | [`image/system_files.custom`](image/system_files.custom), [`image/post_start.custom`](image/post_start.custom), [`scripts/mkimage.sh`](scripts/mkimage.sh) |
+| **Microkernel isolation:** driver, relay client and load are separate processes talking only through messages | whole design |
 | System logger `slog2` (`slog2_register`, `slog2f`) | [`src/gridguardd.c`](src/gridguardd.c) `log_init()` |
+
+## Least privilege
+
+A protection device is a safety component, so it should hold as little
+power as possible. `gridguardd` needs root for exactly two things:
+attaching `/dev/gridguard` (`PROCMGR_AID_PATHSPACE`) and creating its
+`SCHED_FIFO` sampler (`PROCMGR_AID_PRIORITY`). Right after both are done,
+`drop_privileges()`:
+
+1. switches to the user given with `-U uid:gid` or `-U name` (the boot image
+   uses `-U 520:520`),
+2. calls `procmgr_ability()` to **deny and lock every ability** in both the
+   root and non-root domains, so even a compromised driver cannot get root
+   back, spawn programs, map physical memory or take over other paths,
+3. proves it with a self-test: `setuid(0)` and raising its priority to 254
+   must both fail with `EPERM`. The result goes to `slog2` and stdout, and
+   the driver refuses to start if either test passes.
+
+On the boot image, `pidin -p gridguardd -f aUN` shows the driver running as
+uid 520, and `slog2info -b gridguard` records the self-test:
+`privileges dropped: uid=520 gid=520, all abilities denied+locked; self-test
+setuid(0) -> Operation not permitted, prio 254 -> Operation not permitted`.
+
+Alarms, `devctl`, reads and writes all keep working unprivileged, because
+the threads and the path were set up before the drop. Run with `-R` to keep
+root, for debugging only. Without `-U` the driver stays uid 0 but still
+denies and locks every ability.
+
+## Boot-time start
+
+`scripts/mkimage.sh` builds the project, copies the binaries and two
+`mkqnximage` snippets into a VM folder, and builds a VirtualBox image:
+
+* [`image/system_files.custom`](image/system_files.custom) installs
+  `gridguardd`, `ggmon` and `ggload` into `/system/bin`.
+* [`image/post_start.custom`](image/post_start.custom) starts
+  `gridguardd -s sim -U 520:520` at the end of boot and waits for
+  `/dev/gridguard` to appear.
+
+![QNX 8.0 boot console: Starting gridguardd (/dev/gridguard)](docs/img/03-boot-gridguardd.png)
 
 ## Repository layout
 
 ```
 include/gridguard.h        public devctl API shared by driver and clients
-src/gridguardd.c           resource manager: /dev/gridguard handlers + main
+src/gridguardd.c           resource manager: handlers, main, drop_privileges()
 src/sampler.c              1 kHz real-time protection thread, trip + alarm
 src/sources.c              data sources: built-in simulator, UDP (ESP32)
 tools/ggmon.c              live monitor, relay controller, latency benchmark
 tools/ggload.c             CPU hog to stress the scheduler
-tools/udp_sender.py        PC stand-in for the ESP32 node
+tools/udp_sender.py        PC stand-in for the ESP32 node (scenario keys)
 firmware/esp32_udp_sender  Arduino sketch: ESP32 + INA219 -> UDP
+image/*.custom             mkqnximage snippets: install + start at boot
+scripts/mkimage.sh         build a QNX 8.0 image with GridGuard baked in
 scripts/demo.sh            the demo shown in the video
 docs/tutorial.md           codelab: your first QNX 8.0 resource manager
 ```
@@ -79,25 +147,7 @@ Reference environment:
 | QNX version | **QNX SDP 8.0 (Build 141)**, free non-commercial license via QNX Everywhere |
 | Host | Windows, SDP installed in `C:\qnx800` |
 | Toolchain | `qcc` 12.2.0, variant `gcc_ntox86_64` (`qcc -Vgcc_ntox86_64`) |
-| Target | **QNX 8.0.0 x86_64 VM on VirtualBox**, image built with `mkqnximage --type=vbox --arch=x86_64` |
-
-### 1. Create the QNX 8.0 target VM (once)
-
-In a Windows command prompt:
-
-```bat
-C:\qnx800\qnxsdp-env.bat
-mkdir C:\qnxvm && cd C:\qnxvm
-mkqnximage --type=vbox --arch=x86_64 --build --run
-```
-
-The VM boots QNX 8.0 and gets a host-only IP (`192.168.56.x`; it can change
-between boots). Get it with `mkqnximage --getip` in `C:\qnxvm`, then
-`ssh root@<qnx-ip>`. With Windows' built-in OpenSSH, add
-`-c aes128-ctr -o MACs=hmac-sha2-256` to `ssh`/`scp`, or you get
-"Corrupted MAC on input".
-
-### 2. Build GridGuard
+| Target | **QNX 8.0.0 x86_64 VM on VirtualBox 7.2** (AMD-V), image built with `mkqnximage --type=vbox --arch=x86_64` |
 
 ```bat
 C:\qnx800\qnxsdp-env.bat
@@ -105,23 +155,56 @@ cd gridguard-qnx
 make                    &:: -> build\x86_64\gridguardd, ggmon, ggload
 ```
 
-Linux/macOS hosts: `source ~/qnx800/qnxsdp-env.sh && make`.
+Linux hosts: `source ~/qnx800/qnxsdp-env.sh && make`.
 For a Raspberry Pi 5 or an aarch64 QEMU image, run `make ARCH=aarch64le`.
+Windows-host pitfalls we hit (Hyper-V, CRLF, ssh ciphers, changing IPs) are
+collected in the [tutorial](docs/tutorial.md#windows-host-notes).
 
-### 3. Run on the QNX target
+## Run
+
+### Option A: image with GridGuard built in (recommended)
+
+```sh
+# in a bash started from the SDP environment
+EXTRA="--ssh-ident=$HOME/.ssh/id_ed25519.pub --run" scripts/mkimage.sh ~/qnxvm/gridguard
+```
+
+The VM boots and `/dev/gridguard` is already there. Get its address with
+`mkqnximage --getip` in the VM folder, then:
+
+```sh
+scp scripts/demo.sh root@<qnx-ip>:/tmp/
+ssh root@<qnx-ip> sh /tmp/demo.sh       # uses the driver already running from boot
+```
+
+### Option B: copy binaries to any QNX 8.0 target
 
 ```sh
 make deploy TARGET=root@<qnx-ip>        # or scp the binaries + scripts/demo.sh
 ssh root@<qnx-ip>
-./gridguardd -s sim &                   # or: -s udp  (ESP32 / udp_sender.py)
+./gridguardd -s sim -U 520:520 &        # or: -s udp  (ESP32 / udp_sender.py)
+```
+
+### Things to try
+
+```sh
 cat /dev/gridguard                      # status snapshot
-./ggmon                                 # live line + RELAY OPEN banner
+ggmon                                   # live line + RELAY OPEN banner
 echo "inject 20 50" > /dev/gridguard    # short circuit -> instant trip
 echo reset > /dev/gridguard
-echo "inject 4 10000" > /dev/gridguard  # 6 A on a 5 A circuit -> I²t trip
-./ggmon -b 200                          # latency benchmark
-./ggload -t 15 & ./ggmon -b 200         # same benchmark with every CPU busy
+echo "inject 4 10000" > /dev/gridguard  # ~6 A on a 5 A circuit -> I²t trip
+ggmon -b 200                            # latency benchmark
+ggload -t 15 & ggmon -b 200             # same benchmark with every CPU busy
 slog2info -b gridguard                  # driver log
+```
+
+Sensor data over the network (start the driver with `-s udp`), from any PC:
+
+```sh
+python3 tools/udp_sender.py <qnx-ip>
+#  o + Enter: overload (7.5 A for 3 s)   -> THERMAL-OVERLOAD
+#  s + Enter: short circuit (25 A, 50 ms) -> SHORT-CIRCUIT
+#  p + Enter: pause sending               -> SENSOR-STALE after 0.5 s
 ```
 
 Commands accepted by `write()`: `reset`, `inject <amps> <ms>`,
@@ -129,49 +212,58 @@ Commands accepted by `write()`: `reset`, `inject <amps> <ms>`,
 
 `gridguardd` options: `-s sim|udp`, `-p period_us` (default 1000),
 `-P udp_port` (5005), `-r rated_A` (5), `-t trip_A` (15), `-k i2t` (50),
-`-q sampler_priority` (50).
+`-q sampler_priority` (50), `-U user|uid:gid`, `-R` (keep root).
 
 ## Results
 
 Measured with `scripts/demo.sh` on QNX 8.0.0 x86_64, VirtualBox 7.2.22
 (AMD-V, 2 vCPU, 1 GB RAM), built from this repository with zero warnings.
+Three full runs: two with the driver as root, and one from the boot image
+with the driver unprivileged (uid 520, all abilities locked).
 
-**Alarm latency:** `ggmon -b 200`, 200 forced short-circuit trips per run,
-two full runs. Latency is measured from the sampler thread detecting the
+**Alarm latency:** `ggmon -b 200`, 200 forced short-circuit trips per
+scenario per run. Latency is measured from the sampler thread detecting the
 fault to the priority-60 relay thread running, using `ClockCycles()` on
-both sides. The ranges cover both runs.
+both sides. The ranges cover all three runs.
 
 | Scenario | trips alarmed | avg | max |
 |---|---|---|---|
-| idle | 200 / 200 (both runs) | 22–24 µs | 92–162 µs |
-| both vCPUs saturated by `ggload` (SCHED_RR 10) | 200 / 200 (both runs) | 46–49 µs | 208–430 µs |
+| idle | 600 / 600 | 22–25 µs | 92–167 µs |
+| both vCPUs saturated by `ggload` (SCHED_RR 10) | 600 / 600 | 46–49 µs | 208–430 µs |
 
-Every trip reached the relay. With every CPU busy, the worst case stayed
-under half a millisecond. That is far shorter than one half-cycle of 50 Hz
-mains (10 ms), the time scale on which short-circuit protection has to act.
-`slog2info -b gridguard` shows one
+Every trip reached the relay, including with the driver unprivileged. With
+every CPU busy, the worst case stayed under half a millisecond. That is far
+shorter than one half-cycle of 50 Hz mains (10 ms), the time scale on which
+short-circuit protection has to act. `slog2info -b gridguard` shows one
 `TRIP SHORT-CIRCUIT at I=41.6 A ... 1 client(s) notified` per trip.
 
-The VM's timing affects these numbers. The **max** varies with what the Windows
-host is doing (two runs gave 430 µs and 208 µs under load). We leave out
-**min**: one run reported 0.0 µs, which only shows that the two vCPUs'
-cycle counters are not perfectly in step, not a real zero latency.
+The VM's timing affects these numbers. The **max** varies with what the
+Windows host is doing. We leave out **min**: some runs report 0.0 µs, which
+only shows that the two vCPUs' cycle counters are not perfectly in step, not
+a real zero latency.
 
 **Thermal (I²t) trip:** a 4 A fault on top of the base load gives about
 6 A on a 5 A circuit. After 2 s the state was `OVERLOAD` with 43–55 % of
 the thermal budget used. About 5 s later it latched
-`TRIPPED / THERMAL-OVERLOAD` (`TRIP THERMAL-OVERLOAD at I=5.67 A` and
-`I=6.24 A` in the two runs).
+`TRIPPED / THERMAL-OVERLOAD` (e.g. `TRIP THERMAL-OVERLOAD at I=6.24 A`).
+
+**UDP sensor path (Windows PC → QNX VM):** overload → `THERMAL-OVERLOAD`,
+25 A for 50 ms → `SHORT-CIRCUIT`, sender paused for 1.5 s → `SENSOR-STALE`.
+Testing this path found a real bug, now fixed in `protect_locked()`. The
+sampler reads the clock before taking the lock, so a UDP sample could be
+stamped slightly *later* than `now`. The unsigned subtraction then wrapped
+around and caused a false `SENSOR-STALE` trip under load.
 
 **Sampler tick jitter, read with care:** while the system ran normally, the
 `jitter last` value in the status was typically 7–53 µs. The `max` value,
-though, ranged from 1 ms to 52 ms depending on the run. Those spikes
-come from the VirtualBox guest's 1 kHz timer occasionally firing very late.
-The hypervisor stalls the whole VM, and QNX scheduling cannot correct for
-that. The alarm path in the table is measured inside the guest, so it is
-not affected. On real hardware such as a Raspberry Pi 5 or an x86 board,
-expect a much tighter tick. We report the VM numbers as measured instead
-of tuning them.
+though, ranged from 1 ms to 54 ms depending on the run, and the largest
+value happened during boot, before the demo started. Those spikes come from
+the VirtualBox guest's 1 kHz timer occasionally firing very late. The
+hypervisor stalls the whole VM, and QNX scheduling cannot correct for that.
+The alarm path in the table is measured inside the guest, so it is not
+affected. On real hardware such as a Raspberry Pi 5 or an x86 board,
+expect a much tighter tick. We report the VM numbers as measured instead of
+tuning them.
 
 ## Proof it runs on QNX 8.0
 
@@ -180,6 +272,13 @@ of tuning them.
 ![uname -a, ls -l /dev/gridguard and cat /dev/gridguard on the QNX 8.0 VM](docs/img/02-uname-and-dev-gridguard.png)
 
 Demo video: TODO (YouTube link).
+
+## Limitations and next steps
+
+* Tested on a VM only (no Pi 5 available yet). Next: read the INA219 over
+  I²C directly on a Raspberry Pi 5 and drive a real relay GPIO from `ggmon`.
+* Measure tick jitter on bare metal.
+* Feed the existing GridGuard web dashboard from `/dev/gridguard`.
 
 ## License
 

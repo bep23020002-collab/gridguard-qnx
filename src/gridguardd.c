@@ -322,8 +322,12 @@ static int drop_privileges(const char *user)
         return -1;
     }
 
-    /* Prove it: these must now fail. */
-    int e_uid = (setuid(0) == -1) ? errno : 0;
+    /* Prove it: these must now fail. setuid(0) is only a meaningful test
+     * once we have left root (-U); a process whose real uid is already 0
+     * may always "set" uid 0 under POSIX, so without -U we rely on the
+     * priority test alone. */
+    const bool still_root = (getuid() == 0);
+    int e_uid = still_root ? EPERM : ((setuid(0) == -1) ? errno : 0);
     int e_pri = 0;
     struct sched_param sp = { .sched_priority = 254 };
     if ((e_pri = pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp)) == 0) {
@@ -335,11 +339,11 @@ static int drop_privileges(const char *user)
            "privileges dropped: uid=%d gid=%d, all abilities denied+locked; "
            "self-test setuid(0) -> %s, prio 254 -> %s",
            (int)getuid(), (int)getgid(),
-           e_uid ? strerror(e_uid) : "ALLOWED(!)",
+           still_root ? "n/a (still uid 0, use -U)" : e_uid ? strerror(e_uid) : "ALLOWED(!)",
            e_pri ? strerror(e_pri) : "ALLOWED(!)");
     printf("gridguardd: privileges dropped (uid %d), setuid(0) -> %s, "
            "prio 254 -> %s\n", (int)getuid(),
-           e_uid ? strerror(e_uid) : "ALLOWED(!)",
+           still_root ? "n/a (still uid 0, use -U)" : e_uid ? strerror(e_uid) : "ALLOWED(!)",
            e_pri ? strerror(e_pri) : "ALLOWED(!)");
     return (e_uid && e_pri) ? 0 : -1;
 }

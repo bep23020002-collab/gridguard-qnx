@@ -1,21 +1,42 @@
-# 3-minute demo video script (target 2:45)
+# 3-minute demo video script (target 2:50)
 
-Record the screen with QuickTime (File → New Screen Recording) and the mic on.
-Use a big terminal font (≥ 20 pt). Narration is in English; the notes in
-brackets say what is on screen.
+No hardware needed: the video uses the QNX 8.0 VirtualBox VM, the built-in
+simulator, and `tools/udp_sender.py` on the Windows PC standing in for the
+ESP32 sensor node.
+
+**Recording setup**
+- Windows: Win + Alt + R (Xbox Game Bar) records one window. To record the
+  whole screen, use OBS Studio (free).
+- Terminal font ≥ 20 pt. Put two terminals side by side: left = QNX shell
+  over ssh, right = Windows PowerShell for `udp_sender.py`.
+- Before recording: boot the VM from the GridGuard image
+  (`scripts/mkimage.sh`) and do one dry run of every step so you know the
+  numbers.
+- Narration is in English. Say the numbers your take actually shows.
+- No copyrighted music.
 
 | Time | Screen | Narration |
 |---|---|---|
-| 0:00–0:15 | Title slide: "GridGuard on QNX 8.0", photo of ESP32 GridGuard | "Hi, I'm ___ from UTS Sarawak. GridGuard is my power monitoring project. Monitoring can be late, but protection can't. This is the protection layer, rebuilt as a real-time driver on QNX 8.0." |
-| 0:15–0:40 | Architecture diagram from the README | "gridguardd is a QNX resource manager. A kernel timer wakes a SCHED_FIFO sampler a thousand times a second. It checks for short circuits and integrates I-squared-t for thermal overload. When it trips, the kernel delivers a pulse straight to the relay controller. Nothing polls." |
-| 0:40–1:00 | Terminal: `uname -a`, start `./gridguardd -s sim &`, `ls -l /dev/gridguard`, `cat /dev/gridguard` | "This is QNX 8.0 running in a VirtualBox VM. The protection device is just a file, so cat works, and so would any program or dashboard." |
-| 1:00–1:30 | Split terminal: left `./ggmon`, right `echo "inject 4 10000" > /dev/gridguard` | "Now I put six amps on a five-amp circuit. The state changes to OVERLOAD and the thermal budget fills up, like a real breaker... and a few seconds later it trips on thermal overload, at 5.7 amps. The relay banner shows how many microseconds passed between detection and the relay thread running." |
-| 1:30–1:45 | `echo reset > /dev/gridguard`, `echo "inject 20 50" > /dev/gridguard` | "A short circuit trips on the very next sample." |
-| 1:45–2:20 | `./ggmon -b 200`, then `./ggload -t 15 &` and `./ggmon -b 200` again; zoom on the avg/max values | "Here's why it has to be QNX. First, 200 short circuits on an idle system: about 20 microseconds on average. Now I load every CPU core with busy work and repeat. All 200 alarms still arrive, about 50 microseconds on average and under half a millisecond in the worst case. The scheduler always runs the protection thread first." (Say the numbers your take actually shows. Our two test runs gave: idle avg 22–24 / max 92–162 µs, loaded avg 46–49 / max 208–430 µs. Don't point at "min", because on a VM it can show 0.0.) |
-| 2:20–2:35 | Code: `src/sampler.c` `trip_locked()` and `tools/ggmon.c` `MsgRegisterEvent` | "The QNX-specific parts are a resource manager, timer pulses, MsgDeliverEvent with registered events, and ClockCycles for timing. The README maps each one to the file and function that uses it." |
-| 2:35–2:45 | GitHub repo page | "The next step is the ESP32 node over UDP, and later a Pi 5 reading the INA219 directly. Code is MIT on GitHub. Thanks!" |
+| 0:00–0:15 | Title slide: "GridGuard on QNX 8.0: a circuit breaker in software". Photo of the ESP32 GridGuard board | "Hi, I'm ___ from UTS Sarawak. A circuit breaker has to cut a short circuit within milliseconds, whatever else the device is doing. GridGuard is my power-monitoring project, and this is its protection layer, rebuilt as a real-time driver on QNX 8.0." |
+| 0:15–0:35 | Architecture diagram from the README | "gridguardd is a QNX resource manager. A kernel timer wakes a SCHED_FIFO sampler a thousand times a second. It checks for short circuits, integrates I-squared-t for thermal overload, and watches for a silent sensor. When it trips, the kernel delivers a pulse straight to the relay controller. Nothing polls." |
+| 0:35–0:50 | VM console booting; pause on "Starting gridguardd (/dev/gridguard)" (as in `docs/img/03-boot-gridguardd.png`) | "This is QNX 8.0 booting from a customised image. The protection driver starts at boot, with no login needed." |
+| 0:50–1:05 | ssh terminal: `uname -a`, `pidin -p gridguardd -f aUN`, `slog2info -b gridguard \| grep privileges` | "It needs root only to claim /dev/gridguard and create its real-time thread. Then it switches to user 520 and locks every privilege. Even if it's compromised, setuid zero fails." |
+| 1:05–1:15 | `ls -l /dev/gridguard`, `cat /dev/gridguard` | "The protection device is just a file. A technician can cat it, and a dashboard can read it." |
+| 1:15–1:50 | Left: `ggmon` live line. Right: `python3 tools/udp_sender.py <qnx-ip>`, then press **o**, then **s** (with `reset` in between), then **p** | "Now the sensor data comes over the network, like my ESP32 node. Normal load... Overload: 7.5 amps on a 5-amp circuit. The thermal budget fills up, and it trips on thermal overload. Reset. A short circuit trips on the very next sample. Reset. Now I pull the sensor: after half a second without data it fails safe, SENSOR-STALE." |
+| 1:50–2:25 | `ggmon -b 200`, then `ggload -t 15 &` and `ggmon -b 200` again. Zoom on avg/max | "Here's why it has to be QNX. Two hundred short circuits on an idle system: about 25 microseconds on average. Now every CPU core is busy with load, and I repeat. All 200 alarms still arrive, about 50 microseconds on average and under half a millisecond in the worst case. Mains needs 10 milliseconds for half a cycle." (Our runs: idle avg 22–25 / max 92–167 µs; loaded avg 46–49 / max 208–430 µs. Don't point at "min", because on a VM it can show 0.0.) |
+| 2:25–2:40 | README section "QNX-specific technology used" | "Resource manager, message passing, real-time scheduling, security policy and boot customization. The README maps each one to the file and function that uses it, and there's a codelab for writing your first QNX driver." |
+| 2:40–2:50 | GitHub repo page | "Next: a Raspberry Pi 5 reading the INA219 directly and driving a real relay. The code is MIT on GitHub. Thanks!" |
 
-Tips
-- Do one dry run with `scripts/demo.sh` so you know the numbers first.
-- Cut silent waiting in iMovie. Keep it under 3:00, since judges may stop at 3:00.
-- Upload to YouTube as **Public** or **Unlisted**, not Private.
+**Commands for the UDP part** (driver started with `-s udp`; on the boot
+image, restart it as root with
+`slay gridguardd; /system/bin/gridguardd -s udp -U 520:520 &`):
+
+```
+python3 tools/udp_sender.py <qnx-ip>
+o  Enter   -> THERMAL-OVERLOAD     (then on QNX: echo reset > /dev/gridguard)
+s  Enter   -> SHORT-CIRCUIT        (reset again)
+p  Enter   -> SENSOR-STALE after 0.5 s
+```
+
+**Upload:** YouTube, visibility **Public** or **Unlisted** (not Private).
+Keep it under 3:00, because judges may stop watching at 3:00.
