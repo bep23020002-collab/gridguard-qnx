@@ -91,8 +91,11 @@ mkdir C:\qnxvm && cd C:\qnxvm
 mkqnximage --type=vbox --arch=x86_64 --build --run
 ```
 
-The VM boots QNX 8.0 and gets a host-only IP (ours: `192.168.56.101`).
-`ssh root@192.168.56.101` should work.
+The VM boots QNX 8.0 and gets a host-only IP (`192.168.56.x`; it can change
+between boots). Get it with `mkqnximage --getip` in `C:\qnxvm`, then
+`ssh root@<qnx-ip>`. With Windows' built-in OpenSSH, add
+`-c aes128-ctr -o MACs=hmac-sha2-256` to `ssh`/`scp`, or you get
+"Corrupted MAC on input".
 
 ### 2. Build GridGuard
 
@@ -108,8 +111,8 @@ For a Raspberry Pi 5 or an aarch64 QEMU image, run `make ARCH=aarch64le`.
 ### 3. Run on the QNX target
 
 ```sh
-make deploy TARGET=root@192.168.56.101  # or scp the binaries + scripts/demo.sh
-ssh root@192.168.56.101
+make deploy TARGET=root@<qnx-ip>        # or scp the binaries + scripts/demo.sh
+ssh root@<qnx-ip>
 ./gridguardd -s sim &                   # or: -s udp  (ESP32 / udp_sender.py)
 cat /dev/gridguard                      # status snapshot
 ./ggmon                                 # live line + RELAY OPEN banner

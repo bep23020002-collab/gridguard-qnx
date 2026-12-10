@@ -45,14 +45,23 @@ mkqnximage --type=vbox --arch=x86_64 --build --run
 ```
 
 `mkqnximage` builds a complete QNX system image and a VirtualBox VM, then
-starts it. When it boots, note the IP address (on a host-only network it is
-usually `192.168.56.101`) and check that you can reach it:
+starts it. The VM gets an address on VirtualBox's host-only network
+(`192.168.56.x`), and the number can change between boots, so ask for it.
+Run this from the same folder:
 
 ```bat
-ssh root@192.168.56.101 uname -a
+mkqnximage --getip
 ```
 
-You should see `QNX ... 8.0.0 ... x86_64`.
+Below, replace `<qnx-ip>` with that address. Check that you can reach the VM:
+
+```bat
+ssh -c aes128-ctr -o MACs=hmac-sha2-256 root@<qnx-ip> uname -a
+```
+
+You should see `QNX ... 8.0.0 ... x86_64`. (The `-c`/`-o` options work around
+an incompatibility between Windows' built-in OpenSSH and the QNX sshd; on
+Linux a plain `ssh root@<qnx-ip>` is enough.)
 
 ## 3. The smallest useful resource manager
 
@@ -183,17 +192,26 @@ On the host:
 ```bat
 C:\qnx800\qnxsdp-env.bat
 qcc -Vgcc_ntox86_64 -Wall -O2 -o sensor sensor.c -lm
-scp sensor root@192.168.56.101:/tmp/
+scp -c aes128-ctr -o MACs=hmac-sha2-256 sensor root@<qnx-ip>:/tmp/
 ```
 
-On the target (`ssh root@192.168.56.101`):
+It should compile with no warnings. Then on the target
+(`ssh -c aes128-ctr -o MACs=hmac-sha2-256 root@<qnx-ip>`), output from our
+test run:
 
 ```sh
-/tmp/sensor &
-ls -l /dev/sensor        # cr--r--r--  ... /dev/sensor
-cat /dev/sensor          # value=26.812 samples=153
-cat /dev/sensor          # value=27.904 samples=241
+# /tmp/sensor &
+# ls -l /dev/sensor
+cr--r--r--  1 root root 0,   1 2026-12-10 09:02 /dev/sensor
+# cat /dev/sensor
+value=27.541 samples=75
+# cat /dev/sensor                # about one second later
+value=27.680 samples=157
 ```
+
+The `c` at the start of the permissions means a character device, the same
+as a "real" kernel driver would show. The sample counter keeps rising
+because the sampler thread runs whether or not anyone is reading.
 
 Any language works, because it is just a file:
 
@@ -204,12 +222,17 @@ while true; do cat /dev/sensor; sleep 1; done
 ## 5. Look inside: it really is message passing
 
 ```sh
-pidin -p sensor          # two threads: the dispatch loop (RECEIVE) and the sampler
-pidin -p sensor fds      # which clients have /dev/sensor open
+# pidin -p sensor
+     pid tid name        prio STATE      Blocked
+  540696   1 tmp/sensor   10r RECEIVE    1
+  540696   2 tmp/sensor   10r NANOSLEEP
 ```
 
-While a `cat` is running, the dispatch thread's state goes from `RECEIVE`
-(waiting for a message) to `READY`/`RUNNING` and back. The kernel has no idea
+Thread 1 is the dispatch loop, sitting in `RECEIVE` on channel 1 and
+waiting for a client message. Thread 2 is the sampler, asleep in `usleep()`.
+When you `cat /dev/sensor`, thread 1 briefly runs `io_read`, replies, and
+goes back to `RECEIVE`. Try `pidin -p sensor fds` while a client holds the
+device open to see who is connected. The kernel has no idea
 that "sensor" is special. It is one process passing messages to another.
 
 ## 6. Make it real-time (optional, 10 min)
@@ -251,6 +274,8 @@ power-protection driver this way. It also pushes alarms to clients with
 | `resmgr_attach: Operation not permitted` | Run as root, or grant the `PROCMGR_AID_PATHSPACE` ability |
 | `sh: demo.sh: not found` / `\r: command not found` on the target | The script was checked out on Windows with CRLF line endings. Add `*.sh text eol=lf` to `.gitattributes` and re-clone |
 | VM freezes under load, timing numbers jump to milliseconds | VirtualBox is running on top of Hyper-V (NEM mode). Turn Hyper-V off (see step 1) |
+| `Corrupted MAC on input` when using `ssh`/`scp` from Windows | Windows' built-in OpenSSH and the QNX sshd disagree on the default cipher/MAC. Add `-c aes128-ctr -o MACs=hmac-sha2-256` |
+| `ssh: connect to host 192.168.56.101 ... timed out` after a reboot | The VM got a different host-only address. Run `mkqnximage --getip` in the VM folder |
 | `cat` prints forever | Your read handler ignores `ocb->offset`, so it never returns 0 bytes (EOF) |
 
 ## What you learned
