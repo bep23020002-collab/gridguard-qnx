@@ -27,12 +27,8 @@ it. That user-space driver is called a *resource manager*.
    it lands in `C:\qnx800`.
 4. Install **VirtualBox**.
 
-> **Windows gotcha:** if Hyper-V / WSL2 / "Virtual Machine Platform" is on,
-> VirtualBox silently falls back to a slow compatibility mode ("NEM", a
-> green turtle icon in the status bar). QNX still boots, but timing is
-> terrible and heavy CPU load can freeze the guest. For real-time
-> experiments, turn Hyper-V off (`bcdedit /set hypervisorlaunchtype off`,
-> then reboot) so VirtualBox uses AMD-V/VT-x directly.
+> **On Windows?** Read [Windows host notes](#windows-host-notes) below
+> before you install. Six things there cost us hours each.
 
 ## 2. Build and boot a QNX 8.0 VM (5 min)
 
@@ -62,6 +58,60 @@ ssh -c aes128-ctr -o MACs=hmac-sha2-256 root@<qnx-ip> uname -a
 You should see `QNX ... 8.0.0 ... x86_64`. (The `-c`/`-o` options work around
 an incompatibility between Windows' built-in OpenSSH and the QNX sshd; on
 Linux a plain `ssh root@<qnx-ip>` is enough.)
+
+## Windows host notes
+
+Everything in this codelab was done on a Windows PC. These are the problems
+we actually hit, and what fixed each one.
+
+1. **Spaces in your user name.** The SDP tools do not like paths with
+   spaces. Install the SDP in `C:\qnx800`, not under your profile folder.
+   QNX Software Center also keeps a workspace under your profile by
+   default, so start it with `-data <folder without spaces>` (for example,
+   add `-data C:\qnxsc` to its shortcut).
+
+2. **VirtualBox running on Hyper-V ("NEM" mode).** If Hyper-V, WSL2,
+   *Virtual Machine Platform*, Memory integrity or VBS is active, VirtualBox
+   quietly runs on top of Hyper-V. Its status bar then shows a green turtle
+   icon. QNX still boots, but timers are unreliable and the VM can freeze
+   under full CPU load. To fix it:
+   - Windows Security → Device security → Core isolation: turn **Memory
+     integrity** off.
+   - Check that `msinfo32` shows *Virtualization-based security: Not
+     enabled*.
+   - In an administrator prompt run `bcdedit /set hypervisorlaunchtype off`,
+     then reboot.
+
+   Afterwards the turtle is gone and VirtualBox uses AMD-V/VT-x directly.
+
+3. **Saved VM state fails to load after switching modes.** If you switch
+   between NEM and AMD-V/VT-x while the VM was saved, starting it fails with
+   `VERR_SSM_LOADED_TOO_MUCH`. Throw the saved state away (the VM simply
+   cold-boots):
+   ```bat
+   VBoxManage discardstate <vm-name>
+   ```
+
+4. **CRLF line endings.** Git on Windows (`core.autocrlf`) turns `\n` into
+   `\r\n`, and QNX's `sh` then fails with `\r: command not found`. Pin
+   scripts and image snippets to LF in `.gitattributes`:
+   ```
+   *.sh     text eol=lf
+   *.py     text eol=lf
+   *.custom text eol=lf
+   ```
+
+5. **`Corrupted MAC on input` from ssh/scp.** Windows' built-in OpenSSH and
+   the QNX sshd do not agree on the default cipher and MAC. Add
+   `-c aes128-ctr -o MACs=hmac-sha2-256` to every `ssh` and `scp`.
+
+6. **New IP (and host key) after every boot.** The VM gets its address by
+   DHCP, so it can change. Run `mkqnximage --getip` again, and when you
+   rebuild the image, refresh the host key:
+   ```bat
+   ssh-keygen -R <qnx-ip>
+   ssh-keyscan <qnx-ip> >> %USERPROFILE%\.ssh\known_hosts
+   ```
 
 ## 3. The smallest useful resource manager
 
@@ -273,10 +323,11 @@ power-protection driver this way. It also pushes alarms to clients with
 | Warning when printing `ctp->rcvid` with `%d` | In 8.0 a receive ID is `rcvid_t` (a `long`). Use `%ld` and store it as `rcvid_t` |
 | `resmgr_attach: Operation not permitted` | Run as root, or grant the `PROCMGR_AID_PATHSPACE` ability |
 | `sh: demo.sh: not found` / `\r: command not found` on the target | The script was checked out on Windows with CRLF line endings. Add `*.sh text eol=lf` to `.gitattributes` and re-clone |
-| VM freezes under load, timing numbers jump to milliseconds | VirtualBox is running on top of Hyper-V (NEM mode). Turn Hyper-V off (see step 1) |
+| VM freezes under load, timing numbers jump to milliseconds | VirtualBox is running on top of Hyper-V (NEM mode). See [Windows host notes](#windows-host-notes), item 2 |
 | A 1 ms periodic timer is usually on time but occasionally tens of ms late | Expected inside a VM: the hypervisor sometimes stalls the whole guest. Measure latencies *inside* the guest with `ClockCycles()`, and use real hardware for final timing numbers |
 | `Corrupted MAC on input` when using `ssh`/`scp` from Windows | Windows' built-in OpenSSH and the QNX sshd disagree on the default cipher/MAC. Add `-c aes128-ctr -o MACs=hmac-sha2-256` |
 | `ssh: connect to host 192.168.56.101 ... timed out` after a reboot | The VM got a different host-only address. Run `mkqnximage --getip` in the VM folder |
+| `VERR_SSM_LOADED_TOO_MUCH` when starting the VM | Its saved state came from the other virtualization mode. Run `VBoxManage discardstate <vm-name>` |
 | `cat` prints forever | Your read handler ignores `ocb->offset`, so it never returns 0 bytes (EOF) |
 
 ## What you learned

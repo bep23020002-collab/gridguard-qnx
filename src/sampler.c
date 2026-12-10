@@ -97,9 +97,12 @@ static void protect_locked(double dt, uint64_t now_ns)
     if (gg.st.state == GG_STATE_TRIPPED)
         return; /* latched until reset */
 
-    /* Fail-safe: a protection device must not trust a silent sensor. */
+    /* Fail-safe: a protection device must not trust a silent sensor.
+     * now_ns is read before we take the lock, so the UDP thread may have
+     * stamped a reading slightly *after* it; only an older stamp can be
+     * stale (unsigned subtraction would otherwise wrap and false-trip). */
     if (gg.source == GG_SRC_UDP && gg.raw_stamp_ns != 0 &&
-        now_ns - gg.raw_stamp_ns > STALE_NS) {
+        now_ns > gg.raw_stamp_ns && now_ns - gg.raw_stamp_ns > STALE_NS) {
         trip_locked(GG_TRIP_STALE);
         return;
     }
