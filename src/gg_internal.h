@@ -20,7 +20,7 @@ enum { GG_SRC_SIM = 0, GG_SRC_UDP = 1 };
 /* One registered alarm subscriber (a client that sent GG_DCMD_ARM_ALARM). */
 typedef struct {
     bool            used;
-    int             rcvid;   /* identifies the client for MsgDeliverEvent() */
+    rcvid_t         rcvid;   /* identifies the client for MsgDeliverEvent() */
     iofunc_ocb_t   *ocb;     /* so we can drop it when the client closes   */
     struct sigevent event;   /* registered pulse supplied by the client    */
 } gg_client_t;
