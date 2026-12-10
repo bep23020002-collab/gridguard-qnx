@@ -136,28 +136,36 @@ Commands accepted by `write()`: `reset`, `inject <amps> <ms>`,
 Measured with `scripts/demo.sh` on QNX 8.0.0 x86_64, VirtualBox 7.2.22
 (AMD-V, 2 vCPU, 1 GB RAM), built from this repository with zero warnings.
 
-**Alarm latency:** `ggmon -b 200`, 200 forced short-circuit trips per row.
-Latency is measured from the sampler thread detecting the fault to the
-priority-60 relay thread running, using `ClockCycles()` on both sides.
+**Alarm latency:** `ggmon -b 200`, 200 forced short-circuit trips per run,
+two full runs. Latency is measured from the sampler thread detecting the
+fault to the priority-60 relay thread running, using `ClockCycles()` on
+both sides. The ranges cover both runs.
 
-| Scenario | trips alarmed | min | avg | max |
-|---|---|---|---|---|
-| idle | 200 / 200 | 8.0 µs | 22.1 µs | 92.3 µs |
-| both vCPUs saturated by `ggload` (SCHED_RR 10) | 200 / 200 | 8.8 µs | 48.8 µs | 430.2 µs |
+| Scenario | trips alarmed | avg | max |
+|---|---|---|---|
+| idle | 200 / 200 (both runs) | 22–24 µs | 92–162 µs |
+| both vCPUs saturated by `ggload` (SCHED_RR 10) | 200 / 200 (both runs) | 46–49 µs | 208–430 µs |
 
 Every trip reached the relay. With every CPU busy, the worst case stayed
 under half a millisecond. That is far shorter than one half-cycle of 50 Hz
-mains (10 ms), the time scale on which short-circuit protection has to act. `slog2info -b gridguard`
-shows one `TRIP SHORT-CIRCUIT at I=41.6 A ... 1 client(s) notified` per trip.
+mains (10 ms), the time scale on which short-circuit protection has to act.
+`slog2info -b gridguard` shows one
+`TRIP SHORT-CIRCUIT at I=41.6 A ... 1 client(s) notified` per trip.
 
-**Thermal (I²t) trip:** a 4 A fault added to a base load of about 1.7 A gives
-roughly 5.7 A on a 5 A circuit. After 2 s the state was `OVERLOAD` with
-42.9 % of the thermal budget used. About 5 s later it latched
-`TRIPPED / THERMAL-OVERLOAD` (`TRIP THERMAL-OVERLOAD at I=5.67 A`).
+The VM's timing affects these numbers. The **max** varies with what the Windows
+host is doing (two runs gave 430 µs and 208 µs under load). We leave out
+**min**: one run reported 0.0 µs, which only shows that the two vCPUs'
+cycle counters are not perfectly in step, not a real zero latency.
+
+**Thermal (I²t) trip:** a 4 A fault on top of the base load gives about
+6 A on a 5 A circuit. After 2 s the state was `OVERLOAD` with 43–55 % of
+the thermal budget used. About 5 s later it latched
+`TRIPPED / THERMAL-OVERLOAD` (`TRIP THERMAL-OVERLOAD at I=5.67 A` and
+`I=6.24 A` in the two runs).
 
 **Sampler tick jitter, read with care:** while the system ran normally, the
-`jitter last` value in the status stayed at 24–53 µs. The `max` value, though,
-reached 31 ms during the benchmark and 52 ms over the whole run. Those spikes
+`jitter last` value in the status was typically 7–53 µs. The `max` value,
+though, ranged from 1 ms to 52 ms depending on the run. Those spikes
 come from the VirtualBox guest's 1 kHz timer occasionally firing very late.
 The hypervisor stalls the whole VM, and QNX scheduling cannot correct for
 that. The alarm path in the table is measured inside the guest, so it is

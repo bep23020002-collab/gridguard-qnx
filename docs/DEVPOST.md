@@ -47,11 +47,12 @@ a QNX 8.0.0 x86_64 VirtualBox VM built with `mkqnximage`. Files and functions th
   latency benchmark
 
 ## Why it needs a real-time OS
-I measured 200 forced short circuits on a QNX 8.0 VM (VirtualBox, 2 vCPU).
-All 200 alarms reached the relay thread. Detection to relay took 22 µs on
-average and at most 92 µs when idle. With both CPUs saturated by busy
-work, it took 49 µs on average and at most 430 µs, still far below the
-10 ms half-cycle of 50 Hz mains. The scheduler always runs the protection
+I forced 200 short circuits per run on a QNX 8.0 VM (VirtualBox, 2 vCPU),
+over two full runs. Every alarm reached the relay thread. Detection to
+relay took 22–24 µs on average when idle. With both CPUs saturated by busy
+work, it took 46–49 µs on average, and the worst case stayed under 0.5 ms
+(208–430 µs, depending on host load). That is still far below the 10 ms
+half-cycle of 50 Hz mains. The scheduler always runs the protection
 threads first, so background load barely moves the result.
 
 Because the protection runs as a separate, prioritised process, a crashed
