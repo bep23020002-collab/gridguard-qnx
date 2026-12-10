@@ -274,6 +274,7 @@ power-protection driver this way. It also pushes alarms to clients with
 | `resmgr_attach: Operation not permitted` | Run as root, or grant the `PROCMGR_AID_PATHSPACE` ability |
 | `sh: demo.sh: not found` / `\r: command not found` on the target | The script was checked out on Windows with CRLF line endings. Add `*.sh text eol=lf` to `.gitattributes` and re-clone |
 | VM freezes under load, timing numbers jump to milliseconds | VirtualBox is running on top of Hyper-V (NEM mode). Turn Hyper-V off (see step 1) |
+| A 1 ms periodic timer is usually on time but occasionally tens of ms late | Expected inside a VM: the hypervisor sometimes stalls the whole guest. Measure latencies *inside* the guest with `ClockCycles()`, and use real hardware for final timing numbers |
 | `Corrupted MAC on input` when using `ssh`/`scp` from Windows | Windows' built-in OpenSSH and the QNX sshd disagree on the default cipher/MAC. Add `-c aes128-ctr -o MACs=hmac-sha2-256` |
 | `ssh: connect to host 192.168.56.101 ... timed out` after a reboot | The VM got a different host-only address. Run `mkqnximage --getip` in the VM folder |
 | `cat` prints forever | Your read handler ignores `ocb->offset`, so it never returns 0 bytes (EOF) |

@@ -47,11 +47,21 @@ a QNX 8.0.0 x86_64 VirtualBox VM built with `mkqnximage`. Files and functions th
   latency benchmark
 
 ## Why it needs a real-time OS
-(Use the measured numbers from the README Results table.)
-Under full CPU load the worst-case alarm latency stayed at __ µs and the
-sampler's worst tick jitter at __ µs. Because the protection runs as a
-separate, prioritised process, a crashed UI or logger cannot delay or
-disable it, and a crash in the driver cannot take down the kernel.
+I measured 200 forced short circuits on a QNX 8.0 VM (VirtualBox, 2 vCPU).
+All 200 alarms reached the relay thread. Detection to relay took 22 µs on
+average and at most 92 µs when idle. With both CPUs saturated by busy
+work, it took 49 µs on average and at most 430 µs, still far below the
+10 ms half-cycle of 50 Hz mains. The scheduler always runs the protection
+threads first, so background load barely moves the result.
+
+Because the protection runs as a separate, prioritised process, a crashed
+UI or logger cannot delay or disable it, and a crash in the driver cannot
+take down the kernel.
+
+To be honest about the limits: inside the VM, the sampler's 1 kHz timer
+tick occasionally arrives tens of milliseconds late. That is the hypervisor
+stalling the guest, and the README explains it. Real hardware is the next
+step.
 
 ## Challenges
 - SDP 8.0 has no macOS host and my laptop is an Apple Silicon Mac, so I

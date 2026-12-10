@@ -133,22 +133,45 @@ Commands accepted by `write()`: `reset`, `inject <amps> <ms>`,
 
 ## Results
 
-TODO: fill in from the real run on the QNX 8.0 x86_64 VirtualBox VM
-(`scripts/demo.sh` output). Note that a VM adds hypervisor jitter;
-bare-metal numbers would be tighter.
+Measured with `scripts/demo.sh` on QNX 8.0.0 x86_64, VirtualBox 7.2.22
+(AMD-V, 2 vCPU, 1 GB RAM), built from this repository with zero warnings.
 
-| Scenario | min | avg | max alarm latency | max tick jitter |
+**Alarm latency:** `ggmon -b 200`, 200 forced short-circuit trips per row.
+Latency is measured from the sampler thread detecting the fault to the
+priority-60 relay thread running, using `ClockCycles()` on both sides.
+
+| Scenario | trips alarmed | min | avg | max |
 |---|---|---|---|---|
-| idle | | | | |
-| all CPUs saturated by `ggload` | | | | |
+| idle | 200 / 200 | 8.0 µs | 22.1 µs | 92.3 µs |
+| both vCPUs saturated by `ggload` (SCHED_RR 10) | 200 / 200 | 8.8 µs | 48.8 µs | 430.2 µs |
+
+Every trip reached the relay. With every CPU busy, the worst case stayed
+under half a millisecond. That is far shorter than one half-cycle of 50 Hz
+mains (10 ms), the time scale on which short-circuit protection has to act. `slog2info -b gridguard`
+shows one `TRIP SHORT-CIRCUIT at I=41.6 A ... 1 client(s) notified` per trip.
+
+**Thermal (I²t) trip:** a 4 A fault added to a base load of about 1.7 A gives
+roughly 5.7 A on a 5 A circuit. After 2 s the state was `OVERLOAD` with
+42.9 % of the thermal budget used. About 5 s later it latched
+`TRIPPED / THERMAL-OVERLOAD` (`TRIP THERMAL-OVERLOAD at I=5.67 A`).
+
+**Sampler tick jitter, read with care:** while the system ran normally, the
+`jitter last` value in the status stayed at 24–53 µs. The `max` value, though,
+reached 31 ms during the benchmark and 52 ms over the whole run. Those spikes
+come from the VirtualBox guest's 1 kHz timer occasionally firing very late.
+The hypervisor stalls the whole VM, and QNX scheduling cannot correct for
+that. The alarm path in the table is measured inside the guest, so it is
+not affected. On real hardware such as a Raspberry Pi 5 or an x86 board,
+expect a much tighter tick. We report the VM numbers as measured instead
+of tuning them.
 
 ## Proof it runs on QNX 8.0
 
 ![QNX 8.0 VM booted](docs/img/01-qnx-boot.png)
 
-TODO: add a screenshot of `uname -a` + `cat /dev/gridguard` on the VM, the
-build log, and a link to the demo video. (Copy `C:\qnxvm\screenshots\01-qnx-boot.png`
-from the Windows machine to `docs/img/`.)
+![uname -a, ls -l /dev/gridguard and cat /dev/gridguard on the QNX 8.0 VM](docs/img/02-uname-and-dev-gridguard.png)
+
+Demo video: TODO (YouTube link).
 
 ## License
 
