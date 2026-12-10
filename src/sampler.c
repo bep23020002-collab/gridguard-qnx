@@ -67,8 +67,8 @@ static void trip_locked(gg_trip_reason_t why)
          * priority the client chose when it built the sigevent. */
         if (MsgDeliverEvent(c->rcvid, &c->event) == -1) {
             slog2f(gg_log, 0, SLOG2_WARNING,
-                   "MsgDeliverEvent to rcvid %d failed: %s",
-                   c->rcvid, strerror(errno));
+                   "MsgDeliverEvent to rcvid %ld failed: %s",
+                   (long)c->rcvid, strerror(errno));
             c->used = false; /* client is gone */
         } else {
             delivered++;

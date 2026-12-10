@@ -16,6 +16,9 @@
  *
  * SPDX-License-Identifier: MIT
  */
+/* Handlers use the default iofunc OCB; without this RESMGR_OCB_T is void. */
+struct _iofunc_ocb;
+#define RESMGR_OCB_T struct _iofunc_ocb
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -222,8 +225,8 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
         pthread_mutex_unlock(&gg.lock);
         if (slot < 0)
             return EAGAIN;
-        slog2f(gg_log, 0, SLOG2_INFO, "alarm subscriber rcvid %d in slot %d",
-               ctp->rcvid, slot);
+        slog2f(gg_log, 0, SLOG2_INFO, "alarm subscriber rcvid %ld in slot %d",
+               (long)ctp->rcvid, slot);
         break;
     }
     default:
