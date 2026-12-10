@@ -1,0 +1,7 @@
+# GridGuard: start the protection resource manager at boot.
+# gridguardd attaches /dev/gridguard and creates its SCHED_FIFO sampler as root,
+# then switches to the unprivileged uid/gid 520 and denies + locks every
+# procmgr ability (see drop_privileges() in src/gridguardd.c).
+echo "Starting gridguardd (/dev/gridguard)"
+/system/bin/gridguardd -s sim -U 520:520 &
+waitfor /dev/gridguard 5

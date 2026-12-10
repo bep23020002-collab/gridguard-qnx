@@ -13,6 +13,7 @@
  *
  * Usage: gridguardd [-s sim|udp] [-p period_us] [-P udp_port]
  *                   [-r rated_A] [-t trip_A] [-k i2t_A2s] [-q prio]
+ *                   [-U user|uid:gid] [-R]   (-U: run as user; -R: keep root abilities)
  *
  * SPDX-License-Identifier: MIT
  */
@@ -20,6 +21,8 @@
 struct _iofunc_ocb;
 #define RESMGR_OCB_T struct _iofunc_ocb
 #include <errno.h>
+#include <grp.h>
+#include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +30,7 @@ struct _iofunc_ocb;
 #include <sys/dispatch.h>
 #include <sys/iofunc.h>
 #include <sys/neutrino.h>
+#include <sys/procmgr.h>
 #include <sys/resmgr.h>
 #include <sys/slog2.h>
 #include "gg_internal.h"
@@ -256,7 +260,8 @@ static void usage(const char *argv0)
 {
     fprintf(stderr,
         "usage: %s [-s sim|udp] [-p period_us] [-P udp_port]\n"
-        "          [-r rated_A] [-t trip_A] [-k i2t_A2s] [-q sampler_prio]\n",
+        "          [-r rated_A] [-t trip_A] [-k i2t_A2s] [-q sampler_prio]\n"
+        "          [-U user|uid:gid] [-R]\n",
         argv0);
     exit(EXIT_FAILURE);
 }
@@ -274,8 +279,75 @@ static void log_init(void)
         fprintf(stderr, "slog2_register failed (logging disabled)\n");
 }
 
+/*
+ * Least privilege. Root is only needed to attach /dev/gridguard
+ * (PROCMGR_AID_PATHSPACE) and to create the SCHED_FIFO sampler
+ * (PROCMGR_AID_PRIORITY). Once that is done we optionally become an
+ * unprivileged user, then deny *every* ability in both the root and non-root
+ * domains and lock them, so even a compromised gridguardd cannot regain root,
+ * spawn programs, map physical memory or take over other paths.
+ */
+static int drop_privileges(const char *user)
+{
+    if (user != NULL) {
+        /* QNX convention (as in io-sock, devb-*): -U uid:gid or -U name */
+        uid_t uid;
+        gid_t gid;
+        char *end, *end2 = NULL;
+        unsigned long u = strtoul(user, &end, 10);
+        unsigned long g = (*end == ':') ? strtoul(end + 1, &end2, 10) : 0;
+        if (end != user && *end == ':' && end2 != end + 1 && *end2 == '\0') {
+            uid = (uid_t)u;
+            gid = (gid_t)g;
+        } else {
+            struct passwd *pw = getpwnam(user);
+            if (pw == NULL) {
+                fprintf(stderr, "unknown user '%s'\n", user);
+                return -1;
+            }
+            uid = pw->pw_uid;
+            gid = pw->pw_gid;
+        }
+        if (setgroups(1, &gid) == -1 || setgid(gid) == -1 || setuid(uid) == -1) {
+            fprintf(stderr, "switch to user '%s': %s\n", user, strerror(errno));
+            return -1;
+        }
+    }
+
+    int rc = procmgr_ability(0,
+        PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL,
+        PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL);
+    if (rc != EOK) {
+        fprintf(stderr, "procmgr_ability: %s\n", strerror(rc));
+        return -1;
+    }
+
+    /* Prove it: these must now fail. */
+    int e_uid = (setuid(0) == -1) ? errno : 0;
+    int e_pri = 0;
+    struct sched_param sp = { .sched_priority = 254 };
+    if ((e_pri = pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp)) == 0) {
+        sp.sched_priority = 10; /* undo, should never happen */
+        pthread_setschedparam(pthread_self(), SCHED_OTHER, &sp);
+    }
+
+    slog2f(gg_log, 0, SLOG2_INFO,
+           "privileges dropped: uid=%d gid=%d, all abilities denied+locked; "
+           "self-test setuid(0) -> %s, prio 254 -> %s",
+           (int)getuid(), (int)getgid(),
+           e_uid ? strerror(e_uid) : "ALLOWED(!)",
+           e_pri ? strerror(e_pri) : "ALLOWED(!)");
+    printf("gridguardd: privileges dropped (uid %d), setuid(0) -> %s, "
+           "prio 254 -> %s\n", (int)getuid(),
+           e_uid ? strerror(e_uid) : "ALLOWED(!)",
+           e_pri ? strerror(e_pri) : "ALLOWED(!)");
+    return (e_uid && e_pri) ? 0 : -1;
+}
+
 int main(int argc, char **argv)
 {
+    const char *run_as = NULL;
+    int keep_root = 0;
     /* defaults: 1 kHz sampling, 5 A circuit, 15 A instantaneous trip */
     gg.source           = GG_SRC_SIM;
     gg.period_us        = 1000;
@@ -286,8 +358,10 @@ int main(int argc, char **argv)
     gg.limits.i2t_limit = 50.0f;
 
     int opt;
-    while ((opt = getopt(argc, argv, "s:p:P:r:t:k:q:")) != -1) {
+    while ((opt = getopt(argc, argv, "s:p:P:r:t:k:q:U:R")) != -1) {
         switch (opt) {
+        case 'U': run_as    = optarg; break;
+        case 'R': keep_root = 1;      break;
         case 's':
             if      (strcmp(optarg, "sim") == 0) gg.source = GG_SRC_SIM;
             else if (strcmp(optarg, "udp") == 0) gg.source = GG_SRC_UDP;
@@ -351,6 +425,11 @@ int main(int argc, char **argv)
 
     if (gg_source_start() != 0 || gg_sampler_start() != 0) {
         fprintf(stderr, "failed to start worker threads\n");
+        return EXIT_FAILURE;
+    }
+
+    if (!keep_root && drop_privileges(run_as) != 0) {
+        fprintf(stderr, "refusing to run with privileges (use -R to allow)\n");
         return EXIT_FAILURE;
     }
 

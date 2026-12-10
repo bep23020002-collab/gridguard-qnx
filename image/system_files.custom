@@ -1,0 +1,5 @@
+# GridGuard binaries, installed into /system/bin of the QNX image.
+# Host paths are relative to the mkqnximage directory (scripts/mkimage.sh copies them there).
+[uid=0 gid=0 perms=755] bin/gridguardd=local/gridguard/gridguardd
+[uid=0 gid=0 perms=755] bin/ggmon=local/gridguard/ggmon
+[uid=0 gid=0 perms=755] bin/ggload=local/gridguard/ggload
