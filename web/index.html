@@ -16,7 +16,7 @@ main{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;padding:18px 28px}
 .k{color:var(--mut);width:110px;display:inline-block}.big{font-size:22px;font-weight:700}
 .pill{display:inline-block;padding:2px 12px;border-radius:99px;font-weight:700}
 button{font:inherit;font-weight:700;padding:12px 16px;border-radius:8px;border:1px solid var(--line);background:#21262d;color:var(--tx);cursor:pointer;margin:4px 6px 4px 0}
-button:hover{border-color:var(--b)}#log{font:14px Menlo,Consolas,monospace;height:190px;overflow:auto;color:var(--mut)}
+button:hover,button.press{border-color:var(--b);background:#1f3a5f}#log{font:14px Menlo,Consolas,monospace;height:190px;overflow:auto;color:var(--mut)}
 #log div{border-bottom:1px solid #1f242c;padding:3px 0}.foot{color:var(--mut);font-size:13px;padding:0 28px 18px}
 </style></head><body>
 <header><h1>GridGuard <span>on QNX 8.0 &middot; <span id="title">Delivery robot drive motor (simulated)</span></span></h1><div id="conn" class="pill" style="background:#21262d">connecting&hellip;</div></header>
@@ -31,7 +31,7 @@ button:hover{border-color:var(--b)}#log{font:14px Menlo,Consolas,monospace;heigh
  <p><span class="k">Limits</span><span id="lim">&ndash;</span></p>
  <p><span class="k">Sampler</span><span id="samp">&ndash;</span></p>
  <div style="margin-top:14px"><b>Fault injection (simulator)</b><br>
- <button onclick="cmd('jam')">Wheel jams (+4 A over 10 s)</button><button onclick="cmd('short')">Short circuit (40 A)</button><button onclick="cmd('reset')">Reset breaker</button></div>
+ <button id="b_jam" onclick="cmd('jam')">Wheel jams (+4 A over 10 s)</button><button id="b_short" onclick="cmd('short')">Short circuit (40 A)</button><button id="b_reset" onclick="cmd('reset')">Reset breaker</button></div>
 </section>
 <section class="card">
  <h3 style="margin:0 0 8px">AI advisor <span style="color:var(--mut);font-weight:400">uid 521 &middot; priority 8 &middot; advise-only</span></h3>
@@ -47,9 +47,9 @@ button:hover{border-color:var(--b)}#log{font:14px Menlo,Consolas,monospace;heigh
 const $=id=>document.getElementById(id);let last={};
 function log(t){const d=document.createElement('div');d.textContent=new Date().toLocaleTimeString()+'  '+t;$('log').prepend(d)}
 function col(c){return c==='r'?'var(--r)':c==='y'?'var(--y)':'var(--g)'}
-async function cmd(c){try{const r=await fetch('/cmd/'+c,{method:'POST'});log('button: '+c+(r.ok?'':' (refused '+r.status+')'))}catch(e){log('button failed')}}
-async function tick(){try{const s=await (await fetch('/status',{cache:'no-store'})).json();
- $('conn').textContent='live';$('conn').style.background='#0f2e1a';
+async function cmd(c){try{const r=await fetch('/cmd/'+c,{method:'POST'});press(c);if(!r.ok)log('refused ('+r.status+')')}catch(e){log('button failed')}}
+function press(c){const b=$('b_'+c);if(b){b.classList.add('press');setTimeout(()=>b.classList.remove('press'),600)}log('button: '+c)}
+function render(s){
  const trip=s.state==='TRIPPED';$('relay').className='relay '+(trip?'off':'on');
  $('relay').textContent=trip?'RELAY OPEN — POWER CUT':'RELAY CLOSED — POWER ON';
  const r=s.rated_a||1,full=r*2;$('cur').textContent=s.current_a.toFixed(2)+' A';
@@ -69,6 +69,17 @@ async function tick(){try{const s=await (await fetch('/status',{cache:'no-store'
   if(s.ai_advice!==last.ai_advice&&s.ai_online)log('AI advice: '+s.ai_advice+' — '+s.ai_reason);
   if(s.ai_online!==last.ai_online)log(s.ai_online?'AI advisor online':'AI advisor LOST — fixed curves only');
   if(s.ai_denied>last.ai_denied)log('AI request refused (EPERM) ×'+(s.ai_denied-last.ai_denied))}
- last=s}catch(e){$('conn').textContent='offline';$('conn').style.background='#3b1113'}}
-setInterval(tick,250);tick();
+ last=s}
+async function tick(){try{const s=await (await fetch('/status',{cache:'no-store'})).json();
+ $('conn').textContent='live';$('conn').style.background='#0f2e1a';render(s)}catch(e){$('conn').textContent='offline';$('conn').style.background='#3b1113'}}
+/* replay mode: ?replay=<jsonl recorded by tools/web_capture.py> plays the
+   recorded snapshots and button presses at their original timing */
+const rp=new URLSearchParams(location.search).get('replay');
+if(rp){(async()=>{const recs=(await (await fetch(rp)).text()).trim().split('\n').map(l=>JSON.parse(l));
+ $('conn').textContent='recorded on QNX';$('conn').style.background='#21262d';
+ const t0=performance.now();let i=0;
+ (function step(){const now=(performance.now()-t0)/1000;
+  while(i<recs.length&&recs[i].t<=now){const r=recs[i++];if(r.status)render(r.status);else if(r.action&&!r.action.startsWith('sh:'))press(r.action)}
+  if(i<recs.length)requestAnimationFrame(step);else window.__replayDone=true})()})()}
+else{setInterval(tick,250);tick()}
 </script></body></html>
