@@ -38,5 +38,5 @@ s  Enter   -> SHORT-CIRCUIT        (reset again)
 p  Enter   -> SENSOR-STALE after 0.5 s
 ```
 
-**Upload:** YouTube, visibility **Public** or **Unlisted** (not Private).
+**Upload:** YouTube, visibility **Public** (the rules require it to be publicly visible; not Unlisted, not Private).
 Keep it under 3:00, because judges may stop watching at 3:00.

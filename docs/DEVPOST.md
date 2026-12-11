@@ -133,7 +133,7 @@ ina219, python
 - [ ] Category: **Robotics & Medical**
 - [ ] Repository URL: https://github.com/bep23020002-collab/gridguard-qnx
       (public; MIT license visible in the About section)
-- [ ] YouTube video link (public or unlisted, under 3:00)
+- [ ] YouTube video link, set to **Public** (the rules require it to be publicly visible; Unlisted is not enough), under 3:00
 - [ ] Text description: everything above the "Submission checklist" line
 - [ ] **Best Codelab/Tutorial field** (a separate field on the form):
       https://github.com/bep23020002-collab/gridguard-qnx/blob/main/docs/tutorial.md
