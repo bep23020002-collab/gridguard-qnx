@@ -34,8 +34,12 @@ from the latest run on QNX 8.0 (VirtualBox, boot image).
 | R20 | Publish only GridGuard's own results (QNX licence 4.6(i)) | `ggmon` deadline counts; raw timings only with `-v` | review of README / DEVPOST / video | met |
 | R21 | Boot straight into protection | `image/post_start.custom` | boot console "Starting gridguardd", "Starting ggai" | met |
 
-**21 / 21 requirements verified.** R1–R15 on the QNX 8.0 VM, R16–R19 on the
-VM and/or with host unit tests, R20–R21 by inspection.
+| R22 | Compare the AI with a standard motor-protection curve, not only the demo curve | `protect_locked()` class-10 thermal image (`-c class10`) | `tests/test_ggai_model.c` (class 10 limits); `scripts/test_class10.sh` | limits met; AI 5.4 s vs class-10 294.8 s |
+| R23 | Show from the kernel's own record that the relay thread preempts the AI | priorities 60 vs 8 | `scripts/trace_preempt.sh` (tracelogger/traceprinter) | ggai THREADY → relay THRUNNING; 5/5 met |
+| R24 | A visual panel, served from QNX, with fault buttons that obey the driver's rules | `tools/ggweb.c`, `web/index.html` | `tools/web_capture.py` session | jam → AI-REQUESTED; shorts trip; AI offline still trips; 3 refusals counted |
+
+**24 / 24 requirements verified.** R1–R15 and R22–R24 on the QNX 8.0 VM,
+R16–R19 on the VM and/or with host unit tests, R20–R21 by inspection.
 
 ## Claims and where to find them
 

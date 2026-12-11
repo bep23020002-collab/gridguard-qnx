@@ -90,6 +90,8 @@ a 50 Hz cycle).
 | AI tries to raise the trip limit to 1000 A, clear a trip, write commands, become root, raise its priority to 63 | **all refused** (`EPERM`), counted and logged |
 | AI burns every CPU (`ggai --hog 4`), 200 forced short circuits | **200 / 200** alarms, 1 ms deadline met **200 / 200** |
 | AI killed with `kill -9` | "AI advisor lost" logged; **50 / 50** short circuits still tripped, 1 ms deadline met 50 / 50 |
+| Same simulated jam against a **standard IEC class-10 motor-protection curve** (`-c class10`) | class-10 curve alone: **294.8 s**; with the AI: **5.4 s** |
+| Kernel trace (tracelogger) while the AI hogs every CPU | the AI's thread goes READY, GridGuard's relay thread RUNS; 5 / 5 deadlines met |
 | Same code with the protection at the load's priority (10) instead of 50/60, every CPU busy | 1 ms deadline met only **35–40 / 200** times (10 ms deadline: 191–195 / 200), instead of 200 / 200 for both |
 | One real day from my board replayed into QNX at 60×, SYNTHETIC overload on top | real data judged normal; the AI asked for the trip at 11.8 A, before the 13 A rating; a SYNTHETIC short tripped at once |
 
@@ -122,6 +124,9 @@ channel to keep its 50.
 - **Replay speed:** the real-data replay runs at 60×, so 1 s on screen is
   1 min of recorded time. Offline, on the held-out day, the synthetic
   overload is flagged after 51 s and tripped after 520 s of recorded time.
+- **Standard comparison:** besides the short demo curve, GridGuard has an
+  IEC 60947-4-1 class-10-style curve (`-c class10`) whose limits are checked
+  by unit tests; against it the AI is almost five minutes earlier.
 - **The I²t curve** uses deliberately short demo constants (6 A on a 5 A
   circuit trips in seconds). A real motor-protection relay allows longer at
   small overloads; both the curve and the AI's lead over it scale with the
@@ -176,7 +181,9 @@ prints: see [`docs/EVIDENCE.md`](https://github.com/bep23020002-collab/gridguard
 ## Design: a complete product, not a proof of concept
 
 - Power on and the image boots straight into protection, with the AI
-  advisor running.
+  advisor and a **web panel** running: relay state, live bars, the AI's
+  status and refusals, and buttons to simulate a jam, a short circuit or
+  a reset.
 - One device file for everyone: `cat` for a technician, `echo` for scripts,
   `devctl` for programs and the AI.
 - Data can come from the simulator, an ESP32 + INA219 node over UDP, or a

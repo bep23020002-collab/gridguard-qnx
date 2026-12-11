@@ -10,6 +10,8 @@ desktop is ever captured.
     python tools/web_capture.py <qnx-ip> out.jsonl --duration 70 \
         --script "8:jam,30:reset,36:short,48:reset"
     # actions: jam | short | reset | sh:<shell command>
+    # Windows PowerShell 5.1: don't nest quotes inside sh: commands; use e.g.
+    #   54:sh:ssh -n root@<ip> slay -f ggai   (-n: ssh does not read stdin)
 
 Standard library only (Windows, Linux, macOS).
 """

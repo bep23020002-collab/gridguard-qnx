@@ -33,16 +33,16 @@ traceprinter -f $T/gg.kev > $T/trace.txt 2>&1
 echo "   kernel events recorded: $(wc -l < $T/trace.txt)"
 cat $T/ggmon.txt | grep -E "alarms received|deadline"
 
-MONPID=$MON
+# Thread-state events carry only pid:/tid:, not program names, so match by pid.
 echo "== GridGuard threads seen in the trace"
-for n in ggmon gridguardd ggai; do
-    echo "   $n: $(grep -c "$n" $T/trace.txt) event lines"
-done
+echo "   ggmon (pid $MON): $(grep -c "pid:$MON " $T/trace.txt) event lines"
+echo "   ggai  (pid $AI): $(grep -c "pid:$AI " $T/trace.txt) event lines"
 
 echo "== excerpt: thread state changes of ggmon (relay, prio 60) and ggai (hog, prio 8)"
 echo "   (timestamps removed; read top to bottom as the order of events)"
-grep -E "THRUNNING|THREADY|THRECEIVE|THSIGWAITINFO|PULSE" $T/trace.txt \
-  | grep -E "ggmon|ggai|pid:$MONPID" \
+grep -E "THRUNNING|THREADY|THRECEIVE|THREPLY|THSIGWAITINFO|PULSE" $T/trace.txt \
+  | grep -E "pid:($MON|$AI) " \
+  | grep -B 2 "pid:$MON " \
   | sed -E 's/^t:0x[0-9a-fA-F]+ *//; s/[0-9]+\.[0-9]+ *(us|ms|s)//g' \
   | head -n 60 > $T/excerpt.txt
 cat $T/excerpt.txt

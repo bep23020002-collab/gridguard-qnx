@@ -6,3 +6,5 @@
 [uid=0 gid=0 perms=755] bin/ggai=local/gridguard/ggai
 [uid=0 gid=0 perms=755] bin/ggpanel=local/gridguard/ggpanel
 [uid=0 gid=0 perms=755] bin/ggweb=local/gridguard/ggweb
+# traceprinter decodes tracelogger output on target (scripts/trace_preempt.sh)
+[uid=0 gid=0 perms=755] bin/traceprinter=local/gridguard/traceprinter

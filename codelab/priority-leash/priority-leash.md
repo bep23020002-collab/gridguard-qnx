@@ -13,20 +13,11 @@ feedback_link: https://github.com/qnx/codelabs/issues
 <!--
 BEFORE OPENING THE PR (remove this comment block when done):
   - Set `authors`, set `published` to the real go-live date, set `status: published`.
-  - Every output block below that is preceded by the marker
-        <!- - EXPECTED OUTPUT, to be verified on the VM: E<n> - ->
-    was written from the GridGuard code and its test logs, NOT copied from a run
-    of these two example programs. Run each step on a QNX 8.0 VM and paste the
-    real output over E1..E7 before submitting:
-      E1  build output (ls)                       section "Build the two programs"
-      E2  pulseloop, no cap                       section "The trap"
-      E3  untrusted, no cap                       section "The trap"
-      E4  pidin -p 1 arg shows -P 20              section "Fix 1"
-      E5  untrusted, with cap                     section "Fix 1"
-      E6  pulseloop -n, with cap (clamped value)  section "Pitfall 2"
-      E7  pulseloop, with cap + pidin             section "Fix 2"
-  - No timing numbers anywhere: QNX licence section 4.6(i) forbids publishing
-    performance measurements of QNX. Keep every output PASS/FAIL or errno text.
+  - Outputs E4-E7 and the build were verified on QNX 8.0 (VirtualBox, x86_64,
+    image with -P 20). E2/E3 (no cap) were not re-run with these two programs;
+    the same behaviour (priority 63 allowed) was measured on the default image
+    with GridGuard's advisor. If possible, run E2/E3 on a plain image and paste.
+  - No timing numbers anywhere (QNX licence 4.6(i)).
 -->
 
 # Dropping Root Isn't Enough: Keep an Untrusted Process Below Your Real-Time Loop
@@ -119,14 +110,12 @@ Copy both to the VM:
 
 ```bash
 scp pulseloop untrusted root@<qnx-ip>:/tmp/
-ssh root@<qnx-ip> ls -l /tmp/pulseloop /tmp/untrusted
+ssh root@<qnx-ip> chmod +x /tmp/pulseloop /tmp/untrusted
 ```
 
-<!-- EXPECTED OUTPUT, to be verified on the VM: E1 -->
-```text
--rwxr-xr-x  1 root      root     ...  /tmp/pulseloop
--rwxr-xr-x  1 root      root     ...  /tmp/untrusted
-```
+> aside negative
+>
+> Don't skip the `chmod`. Copied from Windows with `scp`, the files arrive as `-rw-r--r--`, and running them fails with "cannot execute - Permission denied".
 
 ### How the programs drop privileges
 
@@ -158,7 +147,8 @@ ssh root@<qnx-ip>
 /tmp/pulseloop &
 ```
 
-<!-- EXPECTED OUTPUT, to be verified on the VM: E2 -->
+Expected output:
+
 ```text
 pulseloop: loop thread created at priority 50 (_NTO_CHF_FIXED_PRIORITY channel), now uid 520, all abilities denied+locked
 pulseloop: loop thread priority after 1000 ticks: 50 -> PASS (kept its priority)
@@ -170,7 +160,8 @@ The loop runs at 50. Now run the untrusted program. It drops to uid 521 and lock
 /tmp/untrusted
 ```
 
-<!-- EXPECTED OUTPUT, to be verified on the VM: E3 -->
+On a default image (no `-P` option), expect:
+
 ```text
 untrusted: running as uid 521, all abilities denied+locked
   become root (setuid 0)            -> Operation not permitted
@@ -179,7 +170,7 @@ untrusted: running as uid 521, all abilities denied+locked
 RESULT: FAIL - this process can outrank the loop
 ```
 
-The program cannot become root again, as intended. But it can put itself at `SCHED_FIFO` 63, above the loop. A bug or a busy loop in that process would then run ahead of your control loop on that CPU.
+The program cannot become root again, as intended. But it can put itself at `SCHED_FIFO` 63, above the loop. (We first saw this in GridGuard, whose locked-down AI advisor could raise itself to 63 on a default image, above GridGuard's relay thread at 60.) A bug or a busy loop in that process would then run ahead of your control loop on that CPU.
 
 ### Why this happens
 
@@ -224,10 +215,10 @@ Restart the VM so it boots the new image (`--run` starts it again). Then check t
 ssh root@<qnx-ip> pidin -p 1 arg
 ```
 
-<!-- EXPECTED OUTPUT, to be verified on the VM: E4 -->
+Output on our VM (look for `-P 20`):
+
 ```text
-     pid Arguments
-       1 procnto-smp-instr ... -P 20
+procnto-smp-instr -mr -d 0777 -u 0777 -P 20
 ```
 
 > aside positive
@@ -240,7 +231,8 @@ Now run the untrusted program again:
 /tmp/untrusted
 ```
 
-<!-- EXPECTED OUTPUT, to be verified on the VM: E5 -->
+Output on our QNX 8.0 VM:
+
 ```text
 untrusted: running as uid 521, all abilities denied+locked
   become root (setuid 0)            -> Operation not permitted
@@ -271,7 +263,8 @@ Try it with `-n`, which makes `pulseloop` use a plain channel:
 /tmp/pulseloop -n &
 ```
 
-<!-- EXPECTED OUTPUT, to be verified on the VM: E6 -->
+Output on our QNX 8.0 VM:
+
 ```text
 pulseloop: loop thread created at priority 50 (plain channel), now uid 520, all abilities denied+locked
 pulseloop: loop thread priority after 1000 ticks: 19 -> FAIL (pulse priority was clamped)
@@ -282,6 +275,12 @@ The loop that you protected with the cap now runs at the same level as the untru
 ```bash
 pidin -p pulseloop
 slay pulseloop
+```
+
+```text
+     pid tid name                         prio STATE          Blocked
+ 1024028   1 tmp/pulseloop                 10r JOIN           2
+ 1024028   2 tmp/pulseloop                 19f RECEIVE        1
 ```
 
 Without the cap (the previous section) the same program kept 50. The problem only appears after Fix 1, which makes it easy to miss.
@@ -307,14 +306,21 @@ Run the default version with the cap still on:
 pidin -p pulseloop
 ```
 
-<!-- EXPECTED OUTPUT, to be verified on the VM: E7 -->
+Output on our QNX 8.0 VM:
+
 ```text
 pulseloop: loop thread created at priority 50 (_NTO_CHF_FIXED_PRIORITY channel), now uid 520, all abilities denied+locked
 pulseloop: loop thread priority after 1000 ticks: 50 -> PASS (kept its priority)
-     pid tid name               prio STATE       Blocked
-  ...     1 /tmp/pulseloop       10r JOIN        2
-  ...     2 /tmp/pulseloop       50f RECEIVE     1
 ```
+
+```text
+# pidin -p pulseloop
+     pid tid name                         prio STATE          Blocked
+  974876   1 tmp/pulseloop                 10r JOIN           2
+  974876   2 tmp/pulseloop                 50f RECEIVE        1
+```
+
+With `-n` the same line showed `19f` (see the previous section).
 
 The loop thread (tid 2) stays at `50f`: priority 50, FIFO. With the loop still running, run `/tmp/untrusted` once more. It still reports `PASS`. Then stop the loop:
 

@@ -18,6 +18,7 @@ mkdir -p "$dir/local/snippets" "$dir/local/gridguard"
 cp "$repo"/build/x86_64/gridguardd "$repo"/build/x86_64/ggmon \
    "$repo"/build/x86_64/ggload "$repo"/build/x86_64/ggai \
    "$repo"/build/x86_64/ggpanel "$repo"/build/x86_64/ggweb "$dir/local/gridguard/"
+cp "$QNX_TARGET"/x86_64/usr/bin/traceprinter "$dir/local/gridguard/"
 cp "$repo"/image/system_files.custom "$repo"/image/post_start.custom \
    "$repo"/image/options.gridguard "$dir/local/snippets/"
 

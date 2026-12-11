@@ -150,6 +150,11 @@ and `kill -9` is logged while protection continues.
 * **Three data sources:** the built-in simulator, UDP from the original
   ESP32 + INA219 node, or `tools/udp_sender.py` on any PC (Windows, Linux,
   macOS) to replay overload, short-circuit and sensor-loss scenarios.
+* **A web panel served from QNX:** `ggweb` (port 8080, its own uid 522,
+  abilities locked) shows the relay, current and thermal bars, the AI's
+  status and refusals, and has buttons to simulate a jam, a short circuit
+  and a reset. The buttons send the same text commands as `echo`, so the
+  driver's rules apply to them too.
 * **A breaker panel:** `ggpanel` shows the relay (closed / open), current
   and thermal-budget bars, the AI's status and what it says, how many of its
   privileged requests were refused, and the last trip. It only reads
@@ -384,6 +389,32 @@ every CPU busy at priority 10, 200 forced short circuits each):
 
 With flat priorities the same code can no longer promise its deadlines.
 With the right QNX priorities it meets them under the same load.
+
+**Against a standard motor-protection curve** (`scripts/test_class10.sh`,
+`gridguardd -c class10`: an IEC 60947-4-1 trip-class-10-style thermal image,
+τ = 200 s, checked against the class 10 limits in `make test`): the same
+simulated jam trips on the class-10 curve alone after **294.8 s**; with the
+AI advisor, after **5.4 s** (AI-REQUESTED at 4.56 A). A standard relay is
+right to allow minutes at 120 % load; the AI adds early warning of a
+developing jam on top of it.
+
+**Kernel trace** (`scripts/trace_preempt.sh`, tracelogger on
+procnto-smp-instr while `ggai --hog 4` keeps every CPU busy and 5 short
+circuits are forced; event order only, timestamps removed):
+
+```
+CPU:00 THREAD :THREADY    pid:688151 tid:5   <- the AI's hog thread is preempted
+CPU:00 THREAD :THRUNNING  pid:712733 tid:1   <- GridGuard's relay thread runs
+CPU:01 THREAD :THRUNNING  pid:688151 tid:5   <- the hog continues on the other CPU
+```
+
+5 / 5 alarms, both deadlines 5 / 5 during the trace.
+
+**Web panel** (`ggweb`, served from the QNX VM on the host-only network):
+a recorded session (`tools/web_capture.py`, 814 snapshots) shows the jam
+tripping AI-REQUESTED 5.8 s after the button, short circuits tripping
+instantly at 42 A, the AI going OFFLINE when it is killed while a short
+still trips, and three refused escalation attempts counted live.
 
 **Thermal (I²t) curve, honestly.** The fixed curve's constants (5 A rating,
 50 A²s budget) are deliberately short, so that a trip fits in a demo: about
