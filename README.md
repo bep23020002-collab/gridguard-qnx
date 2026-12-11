@@ -1,10 +1,13 @@
 # GridGuard for QNX: AI-assisted power protection that QNX keeps on a leash
 
-**Problem.** A circuit breaker has one job: cut a short circuit within
-milliseconds, every time, whatever else is happening. Smart energy devices
-increasingly run that decision in software, on the same CPU as dashboards,
-logging and network stacks. On a general-purpose OS the protection logic is
-only as fast as the busiest moment on the box.
+![GridGuard: 1,200/1,200 short circuits met the 1 ms relay deadline; the AI trips a jamming motor about 6 s earlier; 5/5 AI escalation attempts refused](docs/gallery/01-cover.png)
+
+**Problem.** When a robot joint, a mobile robot's drive or a medical
+cart's motor starts to jam, the current creeps up and the power must be
+cut before wiring and windings overheat. That decision increasingly runs in
+software, on the same CPU as the robot's UI, networking and now AI. If the
+protection waits behind them, or if the AI gets to change a trip limit, the
+device is less safe than the bimetal strip it replaced.
 
 **What I built.** GridGuard began as my ESP32 final-year project for
 electricity monitoring. This repository moves the *protection* layer onto
@@ -15,17 +18,23 @@ passing**. The alarm path never polls. The driver starts at boot from a
 customised QNX image, then drops to an unprivileged user with every
 `procmgr` ability locked.
 
-Next to it runs **`ggai`, an on-device AI advisor** that learns what this
-circuit's current normally looks like and spots a jamming motor seconds
-before the fixed thermal curve would. QNX keeps it on a leash: it may only
-**WARN** or **REQUEST a trip**, never raise a limit or clear a fault. If it
-hogs the CPU or crashes, the protection timing doesn't change (see
-[AI on a leash](#ai-on-a-leash)).
+Next to it runs **`ggai`, an on-device AI advisor** trained on three months
+of real readings from my own GridGuard board. It spots a jamming motor
+seconds before the fixed thermal curve would. QNX keeps it on a leash: it
+may only **WARN** or **REQUEST a trip**, never raise a limit or clear a
+fault, and its crash or CPU hogging doesn't make the protection miss its
+deadlines (see [AI on a leash](#ai-on-a-leash)).
 
-**Result, measured on QNX 8.0:** 1,200 forced short circuits over three
-runs. Every alarm was delivered. Detection to relay averaged **22–25 µs
-idle** and **46–49 µs with every CPU saturated**, and the worst case stayed
-**under 0.5 ms**, against the 10 ms half-cycle of 50 Hz mains.
+**Result on QNX 8.0:** in every run, GridGuard met its own deadline of
+having the relay thread running **within 1 ms of detecting a fault**: 1,200
+of 1,200 forced short circuits, and also while the AI was hogging every CPU
+and after it was killed. With the protection lowered to the background
+load's priority, the same code misses that deadline (see [Results](#results)).
+
+**Built during the hackathon (9–15 Dec 2026):** everything in this
+repository. Before the hackathon GridGuard was ESP32 firmware and a web
+dashboard (not included); the QNX driver, the AI advisor, the privilege
+model, the boot image, the training pipeline and all tests are new.
 
 ```
  ESP32 + INA219 ──UDP──┐                          QNX 8.0 target
@@ -139,7 +148,7 @@ and `kill -9` is logged while protection continues.
   ESP32 + INA219 node, or `tools/udp_sender.py` on any PC (Windows, Linux,
   macOS) to replay overload, short-circuit and sensor-loss scenarios.
 * **Tools:** `ggmon` (live monitor, relay controller, latency benchmark),
-  `ggload` (CPU stress), `scripts/demo.sh` (the whole demo in one script, 32 s).
+  `ggload` (CPU stress), `scripts/demo.sh` and `scripts/record_demo.sh` (the whole demo in one script).
 
 ## QNX-specific technology used (where to look)
 
@@ -152,7 +161,7 @@ and `kill -9` is logged while protection continues.
 | Server→client notification with `MsgDeliverEvent()` | [`src/sampler.c`](src/sampler.c) `trip_locked()` |
 | Client-side **registered events** (`SIGEV_PULSE_INIT`, `MsgRegisterEvent`) | [`tools/ggmon.c`](tools/ggmon.c) `main()` |
 | **Real-time services:** `SCHED_FIFO` priorities, priority-inheritance mutex, `TimerTimeout()` | [`src/sampler.c`](src/sampler.c) `gg_sampler_start()`, [`src/gridguardd.c`](src/gridguardd.c) `main()`, [`tools/ggmon.c`](tools/ggmon.c) |
-| `ClockCycles()` + `SYSPAGE_ENTRY(qtime)` for µs latency and jitter measurement | [`src/sampler.c`](src/sampler.c), [`tools/ggmon.c`](tools/ggmon.c) |
+| `ClockCycles()` + `SYSPAGE_ENTRY(qtime)` to check GridGuard's own deadlines (met / missed) | [`src/sampler.c`](src/sampler.c), [`tools/ggmon.c`](tools/ggmon.c) |
 | **Security policy:** `procmgr_ability()` deny + lock of every ability, switch to an unprivileged uid | [`src/gridguardd.c`](src/gridguardd.c) `drop_privileges()` |
 | **Startup / boot customization:** `mkqnximage` snippets put the binaries in `/system/bin`, start the driver and the AI at boot, and boot `procnto -P 20` (unprivileged priorities ≤ 19) | [`image/system_files.custom`](image/system_files.custom), [`image/post_start.custom`](image/post_start.custom), [`image/options.gridguard`](image/options.gridguard), [`scripts/mkimage.sh`](scripts/mkimage.sh) |
 | **Fixed-priority channel** (`_NTO_CHF_FIXED_PRIORITY`): the sampler keeps priority 50 after the driver drops root, instead of inheriting a clamped pulse priority | [`src/sampler.c`](src/sampler.c) `sampler_thread()` |
@@ -190,14 +199,16 @@ denies and locks every ability.
 
 ## Boot-time start
 
-`scripts/mkimage.sh` builds the project, copies the binaries and two
-`mkqnximage` snippets into a VM folder, and builds a VirtualBox image:
+`scripts/mkimage.sh` builds the project, copies the binaries and three
+`mkqnximage` files into a VM folder, and builds a VirtualBox image:
 
 * [`image/system_files.custom`](image/system_files.custom) installs
-  `gridguardd`, `ggmon` and `ggload` into `/system/bin`.
+  `gridguardd`, `ggmon`, `ggload` and `ggai` into `/system/bin`.
 * [`image/post_start.custom`](image/post_start.custom) starts
-  `gridguardd -s sim -U 520:520` at the end of boot and waits for
-  `/dev/gridguard` to appear.
+  `gridguardd -s sim -U 520:520`, waits for `/dev/gridguard`, then starts
+  the AI advisor `ggai -U 521:521`.
+* [`image/options.gridguard`](image/options.gridguard) boots `procnto -P 20`,
+  so no unprivileged process can use a priority above 19.
 
 ![QNX 8.0 boot console: Starting gridguardd (/dev/gridguard)](docs/img/03-boot-gridguardd.png)
 
@@ -313,66 +324,45 @@ Commands accepted by `write()`: `reset`, `inject <amps> <ms>`,
 
 ## Results
 
-Measured with `scripts/demo.sh` on QNX 8.0.0 x86_64, VirtualBox 7.2.22
-(AMD-V, 2 vCPU, 1 GB RAM), built from this repository with zero warnings.
-Three full runs: two with the driver as root, and one from the boot image
-with the driver unprivileged (uid 520, all abilities locked).
+Measured with the scripts in this repository on QNX 8.0.0 x86_64,
+VirtualBox 7.2 (AMD-V, 2 vCPU, 1 GB RAM), built with zero warnings.
 
-**Alarm latency:** `ggmon -b 200`, 200 forced short-circuit trips per
-scenario per run. Latency is measured from the sampler thread detecting the
-fault to the priority-60 relay thread running, using `ClockCycles()` on
-both sides. The ranges cover all three runs.
+> **How results are reported.** The QNX licence (section 4.6(i)) does not
+> allow publishing performance measurements of QNX itself. So GridGuard
+> reports only whether **its own requirements** were met:
+> * **deadline 1:** the relay thread is running within **1 ms** of the
+>   sampler detecting a fault;
+> * **deadline 2:** the relay thread is running within **10 ms** of the
+>   fault itself (half a 50 Hz cycle);
+> * **sampling:** no 1 kHz sampler tick starts more than half a period late.
+>
+> `ggmon -b` counts met and missed deadlines. Raw timings are only printed
+> with `-v`, for development.
 
-| Scenario | trips alarmed | avg | max |
-|---|---|---|---|
-| idle | 600 / 600 | 22–25 µs | 92–167 µs |
-| both vCPUs saturated by `ggload` (SCHED_RR 10) | 600 / 600 | 46–49 µs | 208–430 µs |
+**Short circuits, driver unprivileged** (earlier runs, 1,200 forced short
+circuits): **1,200 / 1,200** alarms delivered, deadline 1 met in every run,
+idle and with every CPU saturated by `ggload`. `slog2info -b gridguard`
+shows one `TRIP SHORT-CIRCUIT ... 1 client(s) notified` per trip.
 
-Every trip reached the relay, including with the driver unprivileged. With
-every CPU busy, the worst case stayed under half a millisecond. That is far
-shorter than one half-cycle of 50 Hz mains (10 ms), the time scale on which
-short-circuit protection has to act. `slog2info -b gridguard` shows one
-`TRIP SHORT-CIRCUIT at I=41.6 A ... 1 client(s) notified` per trip.
-
-The VM's timing affects these numbers. The **max** varies with what the
-Windows host is doing. We leave out **min**: some runs report 0.0 µs, which
-only shows that the two vCPUs' cycle counters are not perfectly in step, not
-a real zero latency.
-
-**Thermal (I²t) trip:** a 4 A fault on top of the base load gives about
-6 A on a 5 A circuit. After 2 s the state was `OVERLOAD` with 43–55 % of
-the thermal budget used. About 5 s later it latched
-`TRIPPED / THERMAL-OVERLOAD` (e.g. `TRIP THERMAL-OVERLOAD at I=6.24 A`).
-
-**UDP sensor path (Windows PC → QNX VM):** overload → `THERMAL-OVERLOAD`,
-25 A for 50 ms → `SHORT-CIRCUIT`, sender paused for 1.5 s → `SENSOR-STALE`.
-Testing this path found a real bug, now fixed in `protect_locked()`. The
-sampler reads the clock before taking the lock, so a UDP sample could be
-stamped slightly *later* than `now`. The unsigned subtraction then wrapped
-around and caused a false `SENSOR-STALE` trip under load.
-
-**Sampler tick jitter, read with care:** while the system ran normally, the
-`jitter last` value in the status was typically 7–53 µs. The `max` value,
-though, ranged from 1 ms to 54 ms depending on the run, and the largest
-value happened during boot, before the demo started. Those spikes come from
-the VirtualBox guest's 1 kHz timer occasionally firing very late. The
-hypervisor stalls the whole VM, and QNX scheduling cannot correct for that.
-The alarm path in the table is measured inside the guest, so it is not
-affected. On real hardware such as a Raspberry Pi 5 or an x86 board,
-expect a much tighter tick. We report the VM numbers as measured instead of
-tuning them.
-
-**AI advisor on the VM** (`scripts/test_ai_guard.sh`, build with all CPUs
-available, AMD-V):
+**AI advisor on the VM** (`scripts/test_ai_guard.sh`):
 
 | Check | Result |
 |---|---|
-| Jam (+4 A over 10 s), fixed I²t curve only | `THERMAL-OVERLOAD` after 13.0–13.2 s |
+| Jam (+4 A over 10 s, simulated motor), fixed I²t curve only | `THERMAL-OVERLOAD` after 13.0–13.2 s |
 | Same jam with `ggai` | `AI-REQUESTED` after **5.6–7.4 s** at about 4.6 A, **6–7 s earlier** (three runs) |
-| `ggai --try-escalate`: SET_LIMITS 1000 A, RESET, write "trip 1000", setuid(0) | all `EPERM`; 3 denials counted and logged to `slog2` as `DENIED`, trip limit unchanged (15 A) |
-| `ggai --try-escalate`: raise own priority to 63 | first run: **allowed**, a real hole found by this test (QNX's unprivileged range is 1–63 by default). Fixed by booting `procnto -P 20` ([`image/options.gridguard`](image/options.gridguard)): now `EPERM`. **9 / 9 checks pass** |
-| `ggai --hog 4` during `ggmon -b 200` | 200 / 200 alarms (both runs), avg 37–61 µs, max 0.30–0.42 ms |
-| `kill -9` the advisor | `AI advisor lost - protection continues on fixed curves only`; then 50 / 50 alarms, avg 26–33 µs, max < 0.1 ms |
+| `ggai --try-escalate`: SET_LIMITS 1000 A, RESET, write "trip 1000", setuid(0), priority 63 | all `EPERM`; denials counted and logged to `slog2` as `DENIED`; trip limit unchanged (15 A) |
+| `ggai --hog 4` during `ggmon -b 200` | 200 / 200 alarms, deadline 1 met 200 / 200 |
+| `kill -9` the advisor | `AI advisor lost - protection continues on fixed curves only`; then 50 / 50 alarms, deadline 1 met 50 / 50 |
+
+**Hardening step: a priority ceiling for unprivileged processes.** The first
+run of the escalation test showed that my design was incomplete: dropping
+root and locking every ability does not stop a process from choosing any
+priority in the unprivileged range, which QNX documents as 1–63 by default.
+That let the AI advisor raise itself to 63, above the relay (60). The boot
+image now passes `-P 20` to `procnto` ([`image/options.gridguard`](image/options.gridguard)),
+so unprivileged processes stay at 19 or below. The sampler keeps its 50
+through a `_NTO_CHF_FIXED_PRIORITY` channel. With that change, **9 / 9**
+checks pass.
 
 **Same code, only the priorities differ** (`scripts/compare_priority.sh`,
 every CPU busy at priority 10, 200 forced short circuits each):
@@ -380,21 +370,37 @@ every CPU busy at priority 10, 200 forced short circuits each):
 | | sampler 50 / relay 60 (default) | sampler and relay at 10 ("flat") |
 |---|---|---|
 | alarms delivered | 200 / 200 | 200 / 200 |
-| detect → relay, avg | **50–68 µs** | **2.6–2.7 ms** (39–52× slower) |
-| detect → relay, max | **0.44–0.65 ms** | **7.9–10.0 ms** |
-| fault injected → relay, max | 4.0–4.1 ms | 13.9–16.0 ms |
+| deadline 1 (relay ≤ 1 ms after detection) | **200 / 200 met** | **[REC] / 200 met** |
+| deadline 2 (relay ≤ 10 ms after the fault) | **200 / 200 met** | **[REC] / 200 met** |
 
-(two runs, before and after the `procnto -P 20` / fixed-priority change)
+With flat priorities the same code can no longer promise its deadlines.
+With the right QNX priorities it meets them under the same load.
 
-With flat priorities, the worst case reaches a full half-cycle of 50 Hz
-mains, and the same code becomes unpredictable. With QNX real-time
-priorities the bound holds under the same load.
+**Thermal (I²t) curve, honestly.** The fixed curve's constants (5 A rating,
+50 A²s budget) are deliberately short, so that a trip fits in a demo: about
+6 A trips in roughly 5–7 s. A real motor-protection relay (for example trip
+class 10) allows much longer at small overloads. Both the curve and the
+AI's lead over it scale with those settings (`-r`, `-k`).
+
+**Real-data replay** (`tools/replay_csv.py`, one anonymised real day from my
+board, replayed at **60×**, so 1 s on screen = 1 min of recorded time): the
+real readings were all judged normal (z 0.1–0.8). With a SYNTHETIC overload
+on top, ggai warned after 0.8 s on screen (about 48 s of recorded time),
+requested the trip after 8.7 s on screen (about 9 recorded minutes), and the
+breaker tripped at 11.8 A, below the 13 A rating. A SYNTHETIC short circuit
+tripped at once on the fixed curve. Offline, on the held-out real day, the
+same synthetic overload is flagged after 51 s and tripped after 520 s
+(`docs/model_card.md`).
+
+**VM caveat.** In a VM the hypervisor occasionally stalls the whole guest,
+so the sampler's late-tick count is not zero on every run. That is a
+property of the virtual hardware, not of GridGuard or QNX. Bare-metal runs
+are on the to-do list.
 
 ## Proof it runs on QNX 8.0
 
 ![QNX 8.0 VM booted](docs/img/01-qnx-boot.png)
 
-![uname -a, ls -l /dev/gridguard and cat /dev/gridguard on the QNX 8.0 VM](docs/img/02-uname-and-dev-gridguard.png)
 
 Demo video: TODO (YouTube link).
 
@@ -402,7 +408,7 @@ Demo video: TODO (YouTube link).
 
 * Tested on a VM only (no Pi 5 available yet). Next: read the INA219 over
   I²C directly on a Raspberry Pi 5 and drive a real relay GPIO from `ggmon`.
-* Measure tick jitter on bare metal.
+* Run the same tests on bare metal (Raspberry Pi 5).
 * Feed the existing GridGuard web dashboard from `/dev/gridguard`.
 
 ## License

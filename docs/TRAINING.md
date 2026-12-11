@@ -6,10 +6,12 @@ real recordings of a GridGuard board. Training runs on the development PC
 (Windows, Linux or macOS) with plain Python. There are no packages to
 install.
 
-The profile that ships in the repository (`tools/ggai_profile.h`) was
-trained on **synthetic** data from `tests/make_synthetic_csv.py`, so the
-project builds out of the box. Replace it with a profile trained on real
-data as described below.
+The profile that ships in the repository (`tools/ggai_profile.h`) is trained
+on **real data**: 209,738 readings from my own GridGuard board on one 13 A
+socket, July to October 2026 (see `docs/model_card.md`). The synthetic
+generator `tests/make_synthetic_csv.py` exists only to test the pipeline
+without real data. To train on your own recordings, follow the steps
+below.
 
 ## Windows (PowerShell)
 
