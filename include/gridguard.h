@@ -87,6 +87,10 @@ typedef struct {
     float    power_factor;     /* PF from the meter (PZEM) if sent         */
     uint32_t reading_seq;      /* increments on every UDP reading         */
     int64_t  reading_epoch_ms; /* timestamp of the reading at its source   */
+
+    /* GridGuard's own sampling deadline: ticks that started more than half
+     * a period late (counted after the first second) */
+    uint32_t late_ticks;
 } gg_status_t;
 
 /* Last GG_WAVE_LEN current samples, oldest first (1 sample per period). */

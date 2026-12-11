@@ -58,14 +58,24 @@ static double cycles_to_us(uint64_t c) { return (double)c * 1e6 / (double)cps; }
 
 int main(int argc, char **argv)
 {
-    int prio = 60, bench = 0, wait_s = 0, opt;
-    while ((opt = getopt(argc, argv, "b:q:W:")) != -1) {
+    /* GridGuard's own deadlines (requirements of this software):
+     *   relay: the relay thread runs within 1 ms of the fault being detected
+     *   fault: ... and within 10 ms (half a 50 Hz cycle) of the fault itself
+     * Results are reported as deadlines met / missed. Raw timings are only
+     * printed with -v, for development. */
+    int prio = 60, bench = 0, wait_s = 0, verbose = 0, opt;
+    double dl_relay_us = 1000, dl_fault_us = 10000;
+    while ((opt = getopt(argc, argv, "b:q:W:D:E:v")) != -1) {
         switch (opt) {
         case 'b': bench  = atoi(optarg); break;
         case 'q': prio   = atoi(optarg); break;
         case 'W': wait_s = atoi(optarg); break;
+        case 'D': dl_relay_us = atof(optarg); break;
+        case 'E': dl_fault_us = atof(optarg); break;
+        case 'v': verbose = 1; break;
         default:
-            fprintf(stderr, "usage: %s [-b rounds] [-q prio] [-W secs]\n", argv[0]);
+            fprintf(stderr, "usage: %s [-b rounds] [-q prio] [-W secs] "
+                    "[-D relay_deadline_us] [-E fault_deadline_us] [-v]\n", argv[0]);
             return EXIT_FAILURE;
         }
     }
@@ -114,9 +124,10 @@ int main(int argc, char **argv)
         uint64_t now = ClockCycles();
         gg_status_t s;
         get_status(&s);
-        printf("TRIP after %.2f s: %s at I=%.2f A (detect -> relay %.1f us)\n",
+        printf("TRIP after %.2f s: %s at I=%.2f A (relay deadline %s)\n",
                cycles_to_us(now - t0) / 1e6, gg_reason_str(s.trip_reason),
-               s.current_a, cycles_to_us(now - s.trip_cycles));
+               s.current_a,
+               cycles_to_us(now - s.trip_cycles) <= dl_relay_us ? "met" : "MISSED");
         return 0;
     }
 
@@ -124,7 +135,7 @@ int main(int argc, char **argv)
     if (bench > 0) {
         double min = 1e12, max = 0, sum = 0;
         double fmin = 1e12, fmax = 0, fsum = 0;  /* fault injected -> relay */
-        int got = 0, missed = 0;
+        int got = 0, missed = 0, late_relay = 0, late_fault = 0;
         gg_status_t s;
         printf("benchmark: %d forced short-circuit trips, relay prio %d\n",
                bench, prio);
@@ -158,10 +169,12 @@ int main(int argc, char **argv)
                 continue;
 
             double us = cycles_to_us(now - s.trip_cycles);
+            if (us > dl_relay_us) late_relay++;
             if (us < min) min = us;
             if (us > max) max = us;
             sum += us;
             double fus = cycles_to_us(now - t_fault);
+            if (fus > dl_fault_us) late_fault++;
             if (fus < fmin) fmin = fus;
             if (fus > fmax) fmax = fus;
             fsum += fus;
@@ -170,16 +183,20 @@ int main(int argc, char **argv)
         }
         get_status(&s);
         if (got == 0) got = 1, min = max = fmin = fmax = 0; /* avoid /0 */
-        printf("alarms received: %d of %d (%d MISSED)\n",
-               bench - missed, bench, missed);
-        printf("alarm latency (fault detected -> relay thread running):\n"
-               "  min %.1f us   avg %.1f us   max %.1f us\n",
-               min, sum / got, max);
-        printf("end to end (fault injected -> relay thread running):\n"
-               "  min %.1f us   avg %.1f us   max %.1f us\n",
-               fmin, fsum / got, fmax);
-        printf("sampler: %llu samples, max tick jitter %u us\n",
-               (unsigned long long)s.samples, s.max_jitter_us);
+        int n_ok = bench - missed;
+        printf("alarms received: %d of %d (%d MISSED)\n", n_ok, bench, missed);
+        printf("deadline 1 - relay running <= %.0f us after detection : "
+               "%d of %d met, %d late\n", dl_relay_us, n_ok - late_relay, bench,
+               late_relay + missed);
+        printf("deadline 2 - relay running <= %.0f ms after the fault : "
+               "%d of %d met, %d late\n", dl_fault_us / 1000, n_ok - late_fault,
+               bench, late_fault + missed);
+        printf("sampler late ticks so far: %u\n", s.late_ticks);
+        if (verbose) {
+            printf("(dev) detect->relay us min %.1f avg %.1f max %.1f; "
+                   "fault->relay us min %.1f avg %.1f max %.1f\n",
+                   min, sum / got, max, fmin, fsum / got, fmax);
+        }
         send_cmd("reset");
         return EXIT_SUCCESS;
     }
@@ -207,16 +224,15 @@ int main(int argc, char **argv)
         if (p.code == PULSE_ALARM) {
             /* This is where a real system would drive the relay GPIO. */
             printf("\n\n  *** RELAY OPEN ***  %s at %.2f A  "
-                   "(detect -> relay %.1f us)\n\n",
+                   "(relay deadline %s)\n\n",
                    gg_reason_str(s.trip_reason), s.current_a,
-                   cycles_to_us(now - s.trip_cycles));
+                   cycles_to_us(now - s.trip_cycles) <= dl_relay_us ? "met" : "MISSED");
             fflush(stdout);
         } else if (p.code == PULSE_TICK) {
             printf("\r%-8s I=%6.2f A  V=%6.1f V  P=%7.1f W  "
-                   "heat=%5.1f%%  jitter=%3u/%3u us   ",
+                   "heat=%5.1f%%  late ticks=%u   ",
                    gg_state_str(s.state), s.current_a, s.voltage_v,
-                   s.power_w, s.thermal_pct,
-                   s.last_jitter_us, s.max_jitter_us);
+                   s.power_w, s.thermal_pct, s.late_ticks);
             fflush(stdout);
         }
     }

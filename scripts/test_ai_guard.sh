@@ -76,6 +76,8 @@ sleep 7
 ggmon -b 200 | tee $T/hog.txt
 grep -q "alarms received: 200 of 200" $T/hog.txt
 check $? "all 200 short-circuit alarms delivered while the AI hogs the CPU"
+grep -q "deadline 1 .*: 200 of 200 met" $T/hog.txt
+check $? "GridGuard's 1 ms relay deadline met 200/200 while the AI hogs the CPU"
 
 echo
 echo "== 5. the AI crashes (kill -9)"

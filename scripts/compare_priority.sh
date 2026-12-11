@@ -33,10 +33,10 @@ run rtos 50 60
 run flat 10 10
 
 echo
-echo "== summary (alarm latency under full CPU load)"
+echo "== summary (GridGuard deadlines met under full CPU load)"
 for m in rtos flat; do
     echo "--- $m"
-    grep -E "alarms received|avg" $T/$m.txt
+    grep -E "alarms received|deadline" $T/$m.txt
 done
 
 # leave the normal configuration running

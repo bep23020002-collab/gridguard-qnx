@@ -92,7 +92,7 @@ static int format_status(char *buf, size_t len)
         "power        : %7.1f W\n"
         "thermal      : %6.1f %% of I2t budget\n"
         "limits       : rated %.2f A | trip %.2f A | i2t %.1f A2s\n"
-        "sampler      : %llu samples @ %u us, jitter last %u us / max %u us\n"
+        "sampler      : %llu samples @ %u us, late ticks (> half a period): %u\n"
         "trips        : %u (last: %u client(s) alarmed)\n"
         "ai advisor   : %s, advice %s, score %.1f, %u ms ago (%u received)\n"
         "ai reason    : %s\n"
@@ -102,7 +102,7 @@ static int format_status(char *buf, size_t len)
         s.current_a, s.voltage_v, s.power_w, s.thermal_pct,
         s.limits.rated_a, s.limits.trip_a, s.limits.i2t_limit,
         (unsigned long long)s.samples, s.period_us,
-        s.last_jitter_us, s.max_jitter_us,
+        s.late_ticks,
         s.trip_count, s.clients_notified,
         s.ai_online ? "online" : "OFFLINE (fixed curves only)",
         advice_str(s.ai_level), s.ai_score, s.ai_age_ms, s.ai_advice_count,

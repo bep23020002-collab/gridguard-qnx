@@ -195,9 +195,13 @@ static void *sampler_thread(void *arg)
             if (j < 0) j = -j;
             gg.st.last_jitter_us = (uint32_t)j;
             /* ignore the first second while the system settles */
-            if (gg.st.samples > 1000000u / gg.period_us &&
-                (uint32_t)j > gg.st.max_jitter_us)
-                gg.st.max_jitter_us = (uint32_t)j;
+            if (gg.st.samples > 1000000u / gg.period_us) {
+                if ((uint32_t)j > gg.st.max_jitter_us)
+                    gg.st.max_jitter_us = (uint32_t)j;
+                /* GridGuard's deadline: a tick must not be half a period late */
+                if ((uint32_t)j > gg.period_us / 2)
+                    gg.st.late_ticks++;
+            }
         }
         last_cyc = cyc;
 
