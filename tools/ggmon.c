@@ -65,7 +65,9 @@ int main(int argc, char **argv)
      * printed with -v, for development. */
     int prio = 60, bench = 0, wait_s = 0, verbose = 0, opt;
     double dl_relay_us = 1000, dl_fault_us = 10000;
-    while ((opt = getopt(argc, argv, "b:q:W:D:E:v")) != -1) {
+    int fault_ms = 20;          /* how long the forced short circuit lasts */
+    int undetected = 0, undelivered = 0;
+    while ((opt = getopt(argc, argv, "b:q:W:D:E:L:v")) != -1) {
         switch (opt) {
         case 'b': bench  = atoi(optarg); break;
         case 'q': prio   = atoi(optarg); break;
@@ -73,9 +75,10 @@ int main(int argc, char **argv)
         case 'D': dl_relay_us = atof(optarg); break;
         case 'E': dl_fault_us = atof(optarg); break;
         case 'v': verbose = 1; break;
+        case 'L': fault_ms = atoi(optarg); if (fault_ms < 1) fault_ms = 1; break;
         default:
             fprintf(stderr, "usage: %s [-b rounds] [-q prio] [-W secs] "
-                    "[-D relay_deadline_us] [-E fault_deadline_us] [-v]\n", argv[0]);
+                    "[-D relay_deadline_us] [-E fault_deadline_us] [-L fault_ms] [-v]\n", argv[0]);
             return EXIT_FAILURE;
         }
     }
@@ -150,17 +153,30 @@ int main(int argc, char **argv)
                     break;
             }
             send_cmd("reset");
+            gg_status_t before;
+            get_status(&before);
+            char inj[32];
+            snprintf(inj, sizeof inj, "inject 40 %d", fault_ms);
             uint64_t t_fault = ClockCycles();
-            send_cmd("inject 40 20"); /* 40 A for 20 ms -> instant trip */
+            send_cmd(inj);            /* 40 A for fault_ms -> instant trip */
 
             struct _pulse p;
             uint64_t timeout = 2000000000ull; /* 2 s safety timeout */
             TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, NULL,
                          &timeout, NULL);
             if (MsgReceivePulse(chid, &p, sizeof p, NULL) == -1) {
-                /* the 20 ms fault came and went without a trip */
-                fprintf(stderr, "round %d: MISSED - no alarm (%s)\n", i,
-                        strerror(errno));
+                /* Tell the two cases apart: did the breaker trip (and only
+                 * the alarm got lost), or did the short fault come and go
+                 * while the sampler was not running (e.g. the VM was paused)? */
+                gg_status_t after;
+                get_status(&after);
+                int tripped = after.trip_count != before.trip_count;
+                if (tripped) undelivered++; else undetected++;
+                fprintf(stderr, "round %d: MISSED - %s (late ticks during the "
+                        "round: %u)\n", i,
+                        tripped ? "breaker TRIPPED but the alarm was not received"
+                                : "fault ended before the sampler saw it",
+                        after.late_ticks - before.late_ticks);
                 missed++;
                 continue;
             }
@@ -185,6 +201,10 @@ int main(int argc, char **argv)
         if (got == 0) got = 1, min = max = fmin = fmax = 0; /* avoid /0 */
         int n_ok = bench - missed;
         printf("alarms received: %d of %d (%d MISSED)\n", n_ok, bench, missed);
+        if (missed)
+            printf("  missed: %d fault(s) of %d ms ended before the sampler saw "
+                   "them; %d trip(s) without a received alarm\n",
+                   undetected, fault_ms, undelivered);
         printf("deadline 1 - relay running <= %.0f us after detection : "
                "%d of %d met, %d late\n", dl_relay_us, n_ok - late_relay, bench,
                late_relay + missed);
