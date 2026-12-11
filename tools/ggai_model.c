@@ -115,7 +115,11 @@ void ggai_step(ggai_model_t *m, const ggai_features_t *f, double rated_a,
 
     if (m->warn_since < 0) {
         d->level = 0;
-        snprintf(d->reason, sizeof d->reason, "normal (%.2f A)", f->mean);
+        if (abnormal)      /* not yet held for warn_hold windows */
+            snprintf(d->reason, sizeof d->reason, "abnormal (z %.1f), confirming",
+                     d->score);
+        else
+            snprintf(d->reason, sizeof d->reason, "normal (%.2f A)", f->mean);
         return;
     }
 
@@ -226,6 +230,9 @@ void ggai_reading_step(const ggai_profile_t *p, ggai_rstate_t *s,
             snprintf(d->reason, sizeof d->reason, "unusual %s for %02d:00 (z %.0f)",
                      what, h, sc);
         }
+    } else if (sc >= p->warn_k) {    /* abnormal, not yet held R_HOLD_N */
+        snprintf(d->reason, sizeof d->reason, "unusual %s (z %.0f), confirming",
+                 what, sc);
     } else {
         snprintf(d->reason, sizeof d->reason, "normal for %02d:00", h);
     }

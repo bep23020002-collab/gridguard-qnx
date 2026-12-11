@@ -178,6 +178,8 @@ static int profile_loop(void)
                 printf("ggai: breaker tripped (%s), waiting for reset\n",
                        gg_reason_str(s.trip_reason));
             was_tripped = 1;
+            /* heartbeat, so gridguardd keeps showing the advisor online */
+            send_advice(GG_ADVICE_OK, 0, "breaker tripped, waiting for reset");
             continue;
         }
         if (was_tripped) {
@@ -281,6 +283,8 @@ int main(int argc, char **argv)
                 printf("ggai: breaker tripped (%s), waiting for reset\n",
                        gg_reason_str(s.trip_reason));
             was_tripped = 1;
+            /* heartbeat, so gridguardd keeps showing the advisor online */
+            send_advice(GG_ADVICE_OK, 0, "breaker tripped, waiting for reset");
             continue;
         }
         if (was_tripped) {
