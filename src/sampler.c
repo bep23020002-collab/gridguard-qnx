@@ -44,6 +44,7 @@ void gg_reset_trip_locked(void)
     gg.st.trip_reason = GG_TRIP_NONE;
     gg.thermal_a2s    = 0.0;
     gg.inject_a       = 0.0f;
+    gg.ramp_a         = 0.0f;
 }
 
 /* Caller holds gg.lock. Latch a trip and notify every subscriber. */
@@ -82,6 +83,13 @@ static void trip_locked(gg_trip_reason_t why)
            (unsigned long long)gg.st.samples, delivered);
 }
 
+/* Caller holds gg.lock. Trip on behalf of a client (the AI advisor).
+ * A trip can only make the system safer, so this needs no limits check. */
+void gg_request_trip_locked(gg_trip_reason_t why)
+{
+    trip_locked(why);
+}
+
 /* Caller holds gg.lock. One protection step of length dt seconds. */
 static void protect_locked(double dt, uint64_t now_ns)
 {
@@ -92,6 +100,9 @@ static void protect_locked(double dt, uint64_t now_ns)
     gg.st.current_a = i;
     gg.st.voltage_v = v;
     gg.st.power_w   = i * v;
+    gg.st.power_factor     = gg.raw_pf;
+    gg.st.reading_seq      = gg.raw_seq;
+    gg.st.reading_epoch_ms = gg.raw_epoch_ms;
     gg.st.limits    = *L;
 
     if (gg.st.state == GG_STATE_TRIPPED)
@@ -135,8 +146,12 @@ static void *sampler_thread(void *arg)
     (void)arg;
     pthread_setname_np(0, "gg-sampler");
 
-    /* Private channel + self connection: the timer pulse goes here. */
-    int chid = ChannelCreate(0);
+    /* Private channel + self connection: the timer pulse goes here.
+     * FIXED_PRIORITY: keep the SCHED_FIFO priority this thread was created
+     * with (as root) instead of taking the pulse's priority. After
+     * gridguardd drops to uid 520, procnto -P 20 would otherwise clamp the
+     * pulse, and with it the sampler, to priority 19. */
+    int chid = ChannelCreate(_NTO_CHF_FIXED_PRIORITY);
     int coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
     if (chid == -1 || coid == -1) {
         slog2f(gg_log, 0, SLOG2_ERROR, "channel setup: %s", strerror(errno));
@@ -190,6 +205,8 @@ static void *sampler_thread(void *arg)
             gg_source_sim_step_locked(now);
 
         protect_locked(dt, now);
+        /* keep a copy for GG_DCMD_GET_WAVE (read-only use by the AI) */
+        gg.wave[gg.st.samples % GG_WAVE_LEN] = gg.raw_current_a;
         gg.st.samples++;
 
         pthread_mutex_unlock(&gg.lock);

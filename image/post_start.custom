@@ -5,3 +5,10 @@
 echo "Starting gridguardd (/dev/gridguard)"
 /system/bin/gridguardd -s sim -U 520:520 &
 waitfor /dev/gridguard 5
+# AI advisor: learns normal load, may only WARN / REQUEST a trip.
+# Low priority (8), its own uid 521 (restricted to advise-only by gridguardd),
+# all abilities locked. Its log goes to slog2 via gridguardd.
+# procnto runs with -P 20 (image/options.gridguard), so a non-root process can
+# never raise itself above priority 19, i.e. never above the sampler or relay.
+echo "Starting ggai (AI advisor, advise-only)"
+/system/bin/ggai -U 521:521 > /dev/null &

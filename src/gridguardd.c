@@ -14,6 +14,7 @@
  * Usage: gridguardd [-s sim|udp] [-p period_us] [-P udp_port]
  *                   [-r rated_A] [-t trip_A] [-k i2t_A2s] [-q prio]
  *                   [-U user|uid:gid] [-R]   (-U: run as user; -R: keep root abilities)
+ *                   [-A ai_uid]              (uid restricted to advise-only, default 521)
  *
  * SPDX-License-Identifier: MIT
  */
@@ -44,12 +45,42 @@ static iofunc_attr_t          dev_attr;
 
 /* ------------------------------------------------------------ helpers */
 
+/* Caller holds gg.lock. Fill in the AI fields that depend on "now". */
+static void ai_status_update_locked(void)
+{
+    if (gg.ai_ocb == NULL) {
+        gg.st.ai_online = 0;
+        return;
+    }
+    uint64_t age_ns = gg_now_ns() - gg.ai_last_ns;
+    gg.st.ai_age_ms = (uint32_t)(age_ns / 1000000u);
+    /* An advisor that stopped talking for 2 s counts as offline, even if
+     * its connection is still open (e.g. it is starved or hung). */
+    gg.st.ai_online = gg.st.ai_age_ms < 2000;
+}
+
+static void snapshot(gg_status_t *s)
+{
+    pthread_mutex_lock(&gg.lock);
+    ai_status_update_locked();
+    *s = gg.st;
+    pthread_mutex_unlock(&gg.lock);
+}
+
+static const char *advice_str(uint32_t l)
+{
+    switch (l) {
+    case GG_ADVICE_OK:           return "OK";
+    case GG_ADVICE_WARN:         return "WARN";
+    case GG_ADVICE_REQUEST_TRIP: return "REQUEST-TRIP";
+    default:                     return "?";
+    }
+}
+
 static int format_status(char *buf, size_t len)
 {
     gg_status_t s;
-    pthread_mutex_lock(&gg.lock);
-    s = gg.st;
-    pthread_mutex_unlock(&gg.lock);
+    snapshot(&s);
 
     return snprintf(buf, len,
         "GridGuard @ QNX 8.0  (" GG_DEVICE_PATH ")\n"
@@ -62,14 +93,48 @@ static int format_status(char *buf, size_t len)
         "thermal      : %6.1f %% of I2t budget\n"
         "limits       : rated %.2f A | trip %.2f A | i2t %.1f A2s\n"
         "sampler      : %llu samples @ %u us, jitter last %u us / max %u us\n"
-        "trips        : %u (last: %u client(s) alarmed)\n",
+        "trips        : %u (last: %u client(s) alarmed)\n"
+        "ai advisor   : %s, advice %s, score %.1f, %u ms ago (%u received)\n"
+        "ai reason    : %s\n"
+        "ai policy    : advise-only for uid %d, %u privileged request(s) denied\n",
         gg_state_str(s.state), gg_reason_str(s.trip_reason),
         gg.source == GG_SRC_UDP ? "udp (ESP32)" : "sim",
         s.current_a, s.voltage_v, s.power_w, s.thermal_pct,
         s.limits.rated_a, s.limits.trip_a, s.limits.i2t_limit,
         (unsigned long long)s.samples, s.period_us,
         s.last_jitter_us, s.max_jitter_us,
-        s.trip_count, s.clients_notified);
+        s.trip_count, s.clients_notified,
+        s.ai_online ? "online" : "OFFLINE (fixed curves only)",
+        advice_str(s.ai_level), s.ai_score, s.ai_age_ms, s.ai_advice_count,
+        s.ai_reason[0] ? s.ai_reason : "-",
+        gg.ai_uid, s.ai_denied);
+}
+
+/*
+ * Who is calling? The AI advisor runs as its own uid (-A, default 521) and
+ * is restricted to advise-only. We ask the kernel for the client's
+ * credentials on every privileged request, so the check cannot be faked by
+ * the client. If the kernel call fails we treat the caller as restricted
+ * (fail closed).
+ */
+static bool client_is_ai(resmgr_context_t *ctp)
+{
+    struct _client_info *info = NULL;
+    if (iofunc_client_info_ext(ctp, 0, &info, 0) != EOK || info == NULL)
+        return true;
+    bool ai = ((int)info->cred.euid == gg.ai_uid);
+    iofunc_client_info_ext_free(&info);
+    return ai;
+}
+
+static int deny_ai(const char *what)
+{
+    pthread_mutex_lock(&gg.lock);
+    gg.st.ai_denied++;
+    pthread_mutex_unlock(&gg.lock);
+    slog2f(gg_log, 0, SLOG2_WARNING,
+           "DENIED: AI advisor (uid %d) attempted %s -> EPERM", gg.ai_uid, what);
+    return EPERM;
 }
 
 static void set_limits_locked(const gg_limits_t *l)
@@ -88,6 +153,10 @@ static int handle_command(char *cmd)
     pthread_mutex_lock(&gg.lock);
     if (strncmp(cmd, "reset", 5) == 0) {
         gg_reset_trip_locked();
+    } else if (sscanf(cmd, "ramp %f %f", &a, &b) == 2) {
+        gg.ramp_a        = a;
+        gg.ramp_start_ns = gg_now_ns();
+        gg.ramp_dur_ns   = (uint64_t)(b * 1e6);
     } else if (sscanf(cmd, "inject %f %f", &a, &b) == 2) {
         gg.inject_a        = a;
         gg.inject_until_ns = gg_now_ns() + (uint64_t)(b * 1e6);
@@ -102,7 +171,10 @@ static int handle_command(char *cmd)
     }
     pthread_mutex_unlock(&gg.lock);
 
-    slog2f(gg_log, 0, SLOG2_INFO, "command '%s' -> %s",
+    /* Routine commands (benchmarks send thousands) are debug-level, so
+     * they cannot push security events out of the slog2 ring buffer. */
+    slog2f(gg_log, 0, rc == EOK ? SLOG2_DEBUG1 : SLOG2_WARNING,
+           "command '%s' -> %s",
            cmd, rc == EOK ? "ok" : "rejected");
     return rc;
 }
@@ -117,7 +189,7 @@ static int io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE)
         return ENOSYS;
 
-    char buf[1024];
+    char buf[1536];
     int  len = format_status(buf, sizeof buf);
     if (len < 0)
         return EIO;
@@ -160,6 +232,10 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
     cmd[n] = '\0';
     cmd[strcspn(cmd, "\r\n")] = '\0';
 
+    /* Text commands can raise limits or clear a trip: not for the AI. */
+    if (client_is_ai(ctp))
+        return deny_ai("write command");
+
     if ((status = handle_command(cmd)) != EOK)
         return status;
 
@@ -183,14 +259,14 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
     switch ((unsigned)msg->i.dcmd) {
     case GG_DCMD_GET_STATUS: {
         gg_status_t s;
-        pthread_mutex_lock(&gg.lock);
-        s = gg.st;
-        pthread_mutex_unlock(&gg.lock);
+        snapshot(&s);
         memcpy(out, &s, sizeof s);
         nbytes = sizeof s;
         break;
     }
     case GG_DCMD_SET_LIMITS:
+        if (client_is_ai(ctp))
+            return deny_ai("SET_LIMITS");
         if (in_len < sizeof(gg_limits_t))
             return EINVAL;
         pthread_mutex_lock(&gg.lock);
@@ -199,6 +275,8 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
         break;
 
     case GG_DCMD_RESET:
+        if (client_is_ai(ctp))
+            return deny_ai("RESET");
         pthread_mutex_lock(&gg.lock);
         gg_reset_trip_locked();
         pthread_mutex_unlock(&gg.lock);
@@ -229,8 +307,62 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
         pthread_mutex_unlock(&gg.lock);
         if (slot < 0)
             return EAGAIN;
-        slog2f(gg_log, 0, SLOG2_INFO, "alarm subscriber rcvid %ld in slot %d",
+        slog2f(gg_log, 0, SLOG2_DEBUG1, "alarm subscriber rcvid %ld in slot %d",
                (long)ctp->rcvid, slot);
+        break;
+    }
+    case GG_DCMD_GET_WAVE: {
+        /* Read-only copy of the last GG_WAVE_LEN samples, oldest first.
+         * Fits in the receive buffer (msg_max_size), so no extra IOVs. */
+        gg_wave_t w;
+        pthread_mutex_lock(&gg.lock);
+        uint64_t n = gg.st.samples;
+        w.last_sample = n ? n - 1 : 0;
+        w.count       = n < GG_WAVE_LEN ? (uint32_t)n : GG_WAVE_LEN;
+        w.period_us   = gg.period_us;
+        for (uint32_t k = 0; k < w.count; k++)
+            w.current_a[k] = gg.wave[(n - w.count + k) % GG_WAVE_LEN];
+        pthread_mutex_unlock(&gg.lock);
+        memcpy(out, &w, sizeof w);
+        nbytes = sizeof w;
+        break;
+    }
+    case GG_DCMD_ADVISE: {
+        /* Advice can only add caution: WARN is logged and shown, and
+         * REQUEST_TRIP trips immediately. There is no message that can
+         * delay, raise or clear a trip, so a wrong or hijacked advisor can
+         * at worst cause a nuisance trip. */
+        if (in_len < sizeof(gg_advice_t))
+            return EINVAL;
+        gg_advice_t a;
+        memcpy(&a, in, sizeof a);
+        a.reason[sizeof a.reason - 1] = '\0';
+
+        pthread_mutex_lock(&gg.lock);
+        bool new_advisor = (gg.ai_ocb != ocb);
+        uint32_t prev    = gg.st.ai_level;
+        gg.ai_ocb        = ocb;
+        gg.ai_last_ns    = gg_now_ns();
+        gg.st.ai_level   = a.level;
+        gg.st.ai_score   = a.score;
+        gg.st.ai_advice_count++;
+        memcpy(gg.st.ai_reason, a.reason, sizeof gg.st.ai_reason);
+        bool tripped = false;
+        if (a.level == GG_ADVICE_REQUEST_TRIP &&
+            gg.st.state != GG_STATE_TRIPPED) {
+            gg_request_trip_locked(GG_TRIP_AI);
+            tripped = true;
+        }
+        pthread_mutex_unlock(&gg.lock);
+
+        if (new_advisor)
+            slog2f(gg_log, 0, SLOG2_INFO, "AI advisor connected (rcvid %ld)",
+                   (long)ctp->rcvid);
+        if (a.level != prev || tripped)
+            slog2f(gg_log, 0,
+                   a.level == GG_ADVICE_OK ? SLOG2_INFO : SLOG2_WARNING,
+                   "AI advice %s score %.1f: %s%s", advice_str(a.level),
+                   a.score, a.reason, tripped ? " -> TRIP" : "");
         break;
     }
     default:
@@ -250,7 +382,18 @@ static int io_close_ocb(resmgr_context_t *ctp, void *reserved,
     for (int i = 0; i < GG_MAX_CLIENTS; i++)
         if (gg.clients[i].used && gg.clients[i].ocb == ocb)
             gg.clients[i].used = false;
+    /* The kernel closes every connection of a process that dies, even
+     * after kill -9, so this runs when the AI advisor crashes too. */
+    bool ai_lost = (gg.ai_ocb == ocb);
+    if (ai_lost) {
+        gg.ai_ocb       = NULL;
+        gg.st.ai_online = 0;
+        gg.st.ai_level  = GG_ADVICE_OK;
+    }
     pthread_mutex_unlock(&gg.lock);
+    if (ai_lost)
+        slog2f(gg_log, 0, SLOG2_WARNING,
+               "AI advisor lost - protection continues on fixed curves only");
     return iofunc_close_ocb_default(ctp, reserved, ocb);
 }
 
@@ -261,7 +404,7 @@ static void usage(const char *argv0)
     fprintf(stderr,
         "usage: %s [-s sim|udp] [-p period_us] [-P udp_port]\n"
         "          [-r rated_A] [-t trip_A] [-k i2t_A2s] [-q sampler_prio]\n"
-        "          [-U user|uid:gid] [-R]\n",
+        "          [-U user|uid:gid] [-R] [-A ai_uid]\n",
         argv0);
     exit(EXIT_FAILURE);
 }
@@ -274,7 +417,7 @@ static void log_init(void)
     cfg.num_buffers                   = 1;
     cfg.verbosity_level               = SLOG2_INFO;
     cfg.buffer_config[0].buffer_name  = "main";
-    cfg.buffer_config[0].num_pages    = 4;
+    cfg.buffer_config[0].num_pages    = 16;
     if (slog2_register(&cfg, &gg_log, 0) == -1)
         fprintf(stderr, "slog2_register failed (logging disabled)\n");
 }
@@ -362,8 +505,10 @@ int main(int argc, char **argv)
     gg.limits.i2t_limit = 50.0f;
 
     int opt;
-    while ((opt = getopt(argc, argv, "s:p:P:r:t:k:q:U:R")) != -1) {
+    gg.ai_uid = 521;
+    while ((opt = getopt(argc, argv, "s:p:P:r:t:k:q:U:RA:")) != -1) {
         switch (opt) {
+        case 'A': gg.ai_uid   = atoi(optarg); break;
         case 'U': run_as    = optarg; break;
         case 'R': keep_root = 1;      break;
         case 's':

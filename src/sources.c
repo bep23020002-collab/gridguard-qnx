@@ -33,6 +33,14 @@ void gg_source_sim_step_locked(uint64_t now_ns)
                    + 0.05 * ((double)rand() / RAND_MAX - 0.5);
     double v = 240.0 + 2.0 * sin(2.0 * M_PI * 0.05 * t);
 
+    /* "ramp": a load that keeps growing, like a motor slowly jamming.
+     * Rises linearly to ramp_a, then stays there until reset. */
+    if (gg.ramp_a != 0.0f && now_ns >= gg.ramp_start_ns) {
+        double f = gg.ramp_dur_ns
+                 ? (double)(now_ns - gg.ramp_start_ns) / gg.ramp_dur_ns : 1.0;
+        i += gg.ramp_a * (f > 1.0 ? 1.0 : f);
+    }
+
     if (gg.inject_a != 0.0f) {
         if (now_ns < gg.inject_until_ns)
             i += gg.inject_a;
@@ -77,14 +85,27 @@ static void *udp_thread(void *arg)
             continue;
         buf[n] = '\0';
 
-        float v, i;
-        if (sscanf(buf, "%f,%f", &v, &i) != 2)
+        /* "V,I" (ESP32 node) or "V,I,PF,epoch_ms" (tools/replay_csv.py,
+         * which replays real readings exported from the GridGuard
+         * dashboard). Repeated packets of the same reading keep the
+         * stale-sensor watchdog fed; reading_seq only moves when the
+         * epoch changes, so the AI sees each reading once. */
+        float v, i, pf = 0;
+        long long epoch = 0;
+        int nf = sscanf(buf, "%f,%f,%f,%lld", &v, &i, &pf, &epoch);
+        if (nf < 2)
             continue;
 
         pthread_mutex_lock(&gg.lock);
         gg.raw_voltage_v = v;
         gg.raw_current_a = i;
         gg.raw_stamp_ns  = gg_now_ns();
+        if (nf >= 3)
+            gg.raw_pf = pf;
+        if (nf >= 4 && epoch != gg.raw_epoch_ms) {
+            gg.raw_epoch_ms = epoch;
+            gg.raw_seq++;
+        }
         pthread_mutex_unlock(&gg.lock);
     }
     return NULL;

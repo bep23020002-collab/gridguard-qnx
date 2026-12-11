@@ -1,3 +1,4 @@
 *.sh text eol=lf
 *.py text eol=lf
 *.custom text eol=lf
+image/options.* text eol=lf
