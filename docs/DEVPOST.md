@@ -1,13 +1,21 @@
-# GridGuard: AI-assisted power protection that QNX keeps on a leash
+# GridGuard: AI-assisted motor power protection that QNX keeps on a leash
 
 **Category:** Robotics & Medical
-**Tagline:** Cuts the power before a jammed motor burns. The AI can only make
-it safer, never slower.
+**Tagline:** Trips a jamming robot motor seconds before the fixed thermal
+curve, and QNX makes sure the AI can only make it stop sooner, never later.
+
+When a hospital delivery robot's wheel jams on a door threshold, its motor
+current creeps up. GridGuard's fixed thermal curve cuts the power after
+about 13 s; its on-device AI advisor asks for the trip after about 6 s. On
+QNX 8.0 the AI can only add caution: every attempt to raise a limit, clear
+a trip or raise its own priority is refused, and GridGuard met its own
+relay deadline in 200 of 200 forced short circuits while the AI burned
+every CPU core.
 
 ## The problem
 
-When a robot joint, a mobile robot's drive or a medical cart's motor starts
-to jam, its current creeps up. The power has to be cut before the windings
+When a robot joint, a delivery robot's or AMR's drive, or a medical cart's
+motor starts to jam, its current creeps up. The power has to be cut before the windings
 and wiring overheat, and a short circuit has to be cut at once. That
 decision is moving from bimetal strips into software, on the same CPU as
 the robot's UI, networking and, more and more, AI. Two things can then go
@@ -132,6 +140,11 @@ channel to keep its 50.
   by the kernel's view of the caller and by locked abilities, not by
   trusting the AI's code.
 
+## Evidence
+
+Every claim above maps to a file, a function, a test and the line the test
+prints: see [`docs/EVIDENCE.md`](https://github.com/bep23020002-collab/gridguard-qnx/blob/main/docs/EVIDENCE.md).
+
 ## Technological implementation
 
 - **Resource manager** (`src/gridguardd.c`): `resmgr_attach`, custom
@@ -172,10 +185,18 @@ channel to keep its 50.
 ## Where it fits, and where it doesn't
 
 GridGuard is for machines where **cutting the power is the safe state**: a
-robot joint, a mobile robot's drive, a conveyor, a medical cart's motor, a
-charger. It protects the power going *into* the motor, not the AI's or the
-controller's commands. It is **not** meant for life-support or other
-equipment where losing power is itself the hazard.
+hospital delivery robot, a warehouse AMR, a cobot joint, a conveyor, a
+medical cart's motor. It is **not** meant for life-support equipment such
+as ventilators or oxygen concentrators, where an unwanted trip is itself
+the hazard, and a nuisance trip is exactly the worst thing a wrong AI
+advisor can cause here.
+
+**It watches the power, not the commands.** Most robot safety monitors sit
+between the AI and the motor and check *commands*. When a motor jams, the
+current rises whatever the software commanded. GridGuard measures the
+current itself, so it still protects when the controller and the AI are
+both wrong. It is the layer underneath a command-checking safety monitor,
+not a replacement for one.
 
 ## Potential impact
 
@@ -199,8 +220,6 @@ and can change.
   deadlines.
 - Testing on the real OS found a gap in my own design (the unprivileged
   priority range), and I closed it with QNX's own boot options.
-- I built it with an AI pair programmer (Claude) across a Mac and a Windows
-  PC. Every result here comes from a run on QNX 8.0.
 
 ## Challenges
 
@@ -220,10 +239,17 @@ and can change.
 - Move the advise-only rules into a QNX security policy (secpol) as well.
 - Show `/dev/gridguard` in the existing GridGuard web dashboard.
 
-## About the video
+## Disclosures
 
-The narration is AI-generated (text-to-speech). Everything on screen is
-real, recorded on the QNX 8.0 VM and my own GridGuard board.
+- **QNX licence 4.6(i):** following the organisers' guidance, this entry
+  publishes only results of GridGuard's own software: its deadlines met or
+  missed, pass/fail counts, and when its own model asks for a trip. No
+  timing of QNX itself, and no comparison with another OS.
+- **AI coding assistant:** I built this with Claude as a pair programmer
+  (allowed per the organisers on the forum). Every result comes from a run
+  on QNX 8.0.
+- **Video:** the narration is AI text-to-speech. Everything on screen is
+  real, recorded on the QNX 8.0 VM and my own GridGuard board.
 
 ## Built with
 
