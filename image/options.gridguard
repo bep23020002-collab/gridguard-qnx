@@ -1,0 +1,8 @@
+# mkqnximage options file (sourced by mkqnximage; PROC_OPTIONS is appended to
+# the procnto command line in the IFS).
+# -P 20: unprivileged threads may only use priorities 1..19 (QNX default is
+# 1..63, and PROCMGR_AID_PRIORITY only guards 64+). Without this, the AI
+# advisor (uid 521, all abilities locked) could still raise itself to 63,
+# above the relay (60) and the sampler (50). gridguardd sets its sampler to 50
+# while still root, and ggmon/ggload run as root, so they are unaffected.
+PROC_OPTIONS="-P 20"
