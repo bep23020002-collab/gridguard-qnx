@@ -1,0 +1,6 @@
+# mkqnximage options file for the priority-leash codelab.
+# Copy it to <vm-dir>/local/snippets/ and rebuild the image.
+# PROC_OPTIONS is appended to the procnto command line in the IFS.
+# -P 20: unprivileged threads may only use priorities below 20
+# (the QNX default lets them use 1..63).
+PROC_OPTIONS="-P 20"
