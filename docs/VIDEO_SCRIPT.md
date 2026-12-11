@@ -1,42 +1,86 @@
-# 3-minute demo video script (target 2:50)
+# 3-minute demo video: shot list + English voice-over (target 2:50)
 
-No hardware needed: the video uses the QNX 8.0 VirtualBox VM, the built-in
-simulator, and `tools/udp_sender.py` on the Windows PC standing in for the
-ESP32 sensor node.
+No hardware needed. Everything runs on the QNX 8.0 VirtualBox VM booted
+from the GridGuard image (`scripts/mkimage.sh`), using the built-in
+simulator.
 
-**Recording setup**
-- Windows: Win + Alt + R (Xbox Game Bar) records one window. To record the
-  whole screen, use OBS Studio (free).
-- Terminal font ≥ 20 pt. Put two terminals side by side: left = QNX shell
-  over ssh, right = Windows PowerShell for `udp_sender.py`.
-- Before recording: boot the VM from the GridGuard image
-  (`scripts/mkimage.sh`) and do one dry run of every step so you know the
-  numbers.
-- Narration is in English. Say the numbers your take actually shows.
-- No copyrighted music.
+## Rules that apply to the video (from qnx.devpost.com/rules)
 
-| Time | Screen | Narration |
+- Under 3 minutes. Judges are not required to watch past 3:00.
+- It must show the project **running on the device it was built for** (the
+  QNX 8.0 VM).
+- Upload to YouTube and set it to **Public**. The rules say "publicly
+  visible", so Unlisted or Private is not enough.
+- No third-party trademarks or copyrighted music without permission. Use no
+  music, or music from YouTube's free Audio Library.
+- Voice: the rules say nothing about who must speak or whether a
+  synthetic voice is allowed. **Recommended: read it yourself**, since
+  judges respond to the builder's voice and there is then no licence
+  question. If you use a text-to-speech voice instead, use one whose terms
+  allow publishing (for example Microsoft Clipchamp's built-in
+  text-to-speech) and say "narrated with text-to-speech" in the
+  description.
+
+## Recording setup (Windows PC)
+
+- Screen recording: OBS Studio (free) or Win + Alt + R (Xbox Game Bar, one
+  window only).
+- Terminal font of 20 pt or larger, dark background. Use two panes: left =
+  `ggmon` live monitor, right = commands. Both are ssh sessions into the VM
+  as root.
+- Do a full dry run first (`sh test_ai_guard.sh`, `sh compare_priority.sh`)
+  so you know the real numbers. **Say the numbers your recording shows**,
+  not the ones written here.
+- Record the voice afterwards in Clipchamp (free with Windows) over the
+  screen recording. Cut every wait longer than about 1 s.
+
+## Shot list and voice-over
+
+| Time | On screen | Voice-over (read at a calm pace, about 140 words per minute) |
 |---|---|---|
-| 0:00–0:15 | Title slide: "GridGuard on QNX 8.0: a circuit breaker in software". Photo of the ESP32 GridGuard board | "Hi, I'm ___ from UTS Sarawak. A circuit breaker has to cut a short circuit within milliseconds, whatever else the device is doing. GridGuard is my power-monitoring project, and this is its protection layer, rebuilt as a real-time driver on QNX 8.0." |
-| 0:15–0:35 | Architecture diagram from the README | "gridguardd is a QNX resource manager. A kernel timer wakes a SCHED_FIFO sampler a thousand times a second. It checks for short circuits, integrates I-squared-t for thermal overload, and watches for a silent sensor. When it trips, the kernel delivers a pulse straight to the relay controller. Nothing polls." |
-| 0:35–0:50 | VM console booting; pause on "Starting gridguardd (/dev/gridguard)" (as in `docs/img/03-boot-gridguardd.png`) | "This is QNX 8.0 booting from a customised image. The protection driver starts at boot, with no login needed." |
-| 0:50–1:05 | ssh terminal: `uname -a`, `pidin -p gridguardd -f aUN`, `slog2info -b gridguard \| grep privileges` | "It needs root only to claim /dev/gridguard and create its real-time thread. Then it switches to user 520 and locks every privilege. Even if it's compromised, setuid zero fails." |
-| 1:05–1:15 | `ls -l /dev/gridguard`, `cat /dev/gridguard` | "The protection device is just a file. A technician can cat it, and a dashboard can read it." |
-| 1:15–1:50 | Left: `ggmon` live line. Right: `python3 tools/udp_sender.py <qnx-ip>`, then press **o**, then **s** (with `reset` in between), then **p** | "Now the sensor data comes over the network, like my ESP32 node. Normal load... Overload: 7.5 amps on a 5-amp circuit. The thermal budget fills up, and it trips on thermal overload. Reset. A short circuit trips on the very next sample. Reset. Now I pull the sensor: after half a second without data it fails safe, SENSOR-STALE." |
-| 1:50–2:25 | `ggmon -b 200`, then `ggload -t 15 &` and `ggmon -b 200` again. Zoom on avg/max | "Here's why it has to be QNX. Two hundred short circuits on an idle system: about 25 microseconds on average. Now every CPU core is busy with load, and I repeat. All 200 alarms still arrive, about 50 microseconds on average and under half a millisecond in the worst case. Mains needs 10 milliseconds for half a cycle." (Our runs: idle avg 22–25 / max 92–167 µs; loaded avg 46–49 / max 208–430 µs. Don't point at "min", because on a VM it can show 0.0.) |
-| 2:25–2:40 | README section "QNX-specific technology used" | "Resource manager, message passing, real-time scheduling, security policy and boot customization. The README maps each one to the file and function that uses it, and there's a codelab for writing your first QNX driver." |
-| 2:40–2:50 | GitHub repo page | "Next: a Raspberry Pi 5 reading the INA219 directly and driving a real relay. The code is MIT on GitHub. Thanks!" |
+| 0:00–0:15 | Title card: "GridGuard: AI-assisted power protection that QNX keeps on a leash". Photo of the ESP32 GridGuard board | "In Malaysia, about sixty percent of house fires are blamed on electrical problems. More and more of the decision to cut the power now runs in software, and now those devices are getting AI. GridGuard asks: how do you add AI to a safety function without making it less safe?" |
+| 0:15–0:35 | README architecture diagram, zoom on `ggai` beside `gridguardd` | "GridGuard is a power-protection driver for QNX 8.0. A real-time thread samples the current a thousand times a second and trips on fixed curves. Next to it runs an AI advisor that learns what this circuit normally looks like. The rule is simple: the AI can make the breaker more careful, but never less safe." |
+| 0:35–0:45 | VM console booting; pause on "Starting gridguardd" and "Starting ggai" | "This is QNX 8.0 booting. The protection and the AI both start at boot, each as its own unprivileged user." |
+| 0:45–1:20 | Right: `echo "ramp 4 10000" > /dev/gridguard` then `ggmon -W 30`. Left: `ggai` output going LEARNING → ok → WARN → REQUEST-TRIP. Then show the no-AI run result next to it | "Now a motor starts to jam: the current creeps up by four amps over ten seconds. The AI notices the rise is abnormal for this load, warns, and asks for a trip after ___ seconds. Without the AI, the fixed thermal curve trips after ___ seconds. That's ___ seconds earlier, and the cable never gets that hot." |
+| 1:20–1:35 | `ggai --try-escalate` output: five lines ending in "Operation not permitted" | "But what if the AI is wrong, or hacked? It tries to raise the trip limit to a thousand amps, clear a trip, become root, raise its own priority. QNX refuses every single one." |
+| 1:35–1:55 | `ggai --hog 4 &` then `ggmon -b 200`; zoom on "alarms received: 200 of 200" and avg/max | "Now the AI goes rogue and burns every CPU core. Two hundred short circuits: all two hundred trip, about ___ microseconds on average. The AI only ever gets the CPU time the protection doesn't need." |
+| 1:55–2:10 | `kill -9` the AI; `slog2info` line "AI advisor lost"; `ggmon -b 50` → 50 of 50 | "And if the AI crashes? The QNX kernel closes its connection, the driver logs it, and protection carries on with the fixed curves. Fifty out of fifty." |
+| 2:10–2:30 | `compare_priority.sh` summary: rtos vs flat | "Why does this need a real-time OS? Same code, same machine. I only lower the protection to the same priority as the background load. The worst case goes from ___ microseconds to ___ milliseconds, and ___ faults are missed. On QNX the bound holds, even with every core busy." |
+| 2:30–2:45 | README "QNX-specific technology used" table, then the tutorial page | "Under the hood: a resource manager, kernel pulses and message passing, real-time priorities, per-client security checks, locked-down abilities and boot customization. Every one is mapped to its source file, and there's a codelab for writing your first QNX driver." |
+| 2:45–2:50 | GitHub repo page | "GridGuard. Protection you can trust, with AI that can only help. Code's on GitHub, MIT licensed. Thanks for watching." |
 
-**Commands for the UDP part** (driver started with `-s udp`; on the boot
-image, restart it as root with
-`slay gridguardd; /system/bin/gridguardd -s udp -U 520:520 &`):
+## Commands, in recording order
 
+Use pane R (right) for the commands and pane L (left) for the live views.
+
+```sh
+# pane R: before recording, make the AI visible in a terminal instead of the boot one
+slay -f ggai; ggai -U 521:521          # (pane L) prints LEARNING ... ok ... WARN ...
+
+# 0:45 jam
+echo reset > /dev/gridguard
+echo "ramp 4 10000" > /dev/gridguard; ggmon -W 30
+#   (no-AI comparison: show the line from test_ai_guard.sh section 2, or record it before)
+
+# 1:20 leash
+ggai -U 521:521 --try-escalate
+
+# 1:35 rogue AI
+echo reset > /dev/gridguard
+ggai -U 521:521 --hog 4 > /dev/null &  # after 7 s:
+ggmon -b 200
+
+# 1:55 crash
+kill -9 %1        # the backgrounded ggai
+slog2info -b gridguard | grep "AI advisor lost"
+ggmon -b 50
+
+# 2:10 priority comparison (takes a minute; cut the waiting)
+sh compare_priority.sh
 ```
-python3 tools/udp_sender.py <qnx-ip>
-o  Enter   -> THERMAL-OVERLOAD     (then on QNX: echo reset > /dev/gridguard)
-s  Enter   -> SHORT-CIRCUIT        (reset again)
-p  Enter   -> SENSOR-STALE after 0.5 s
-```
 
-**Upload:** YouTube, visibility **Public** or **Unlisted** (not Private).
-Keep it under 3:00, because judges may stop watching at 3:00.
+## Upload
+
+YouTube → Create → Upload video → Visibility: **Public**. Title:
+"GridGuard: AI-assisted power protection on QNX 8.0 (QNX Global
+Hackathon)". Put the GitHub link in the description.

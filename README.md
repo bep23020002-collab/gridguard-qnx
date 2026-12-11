@@ -1,4 +1,4 @@
-# GridGuard for QNX: a real-time power protection driver
+# GridGuard for QNX: AI-assisted power protection that QNX keeps on a leash
 
 **Problem.** A circuit breaker has one job: cut a short circuit within
 milliseconds, every time, whatever else is happening. Smart energy devices
@@ -14,6 +14,13 @@ pushes trip alarms to the relay controller through **kernel message
 passing**. The alarm path never polls. The driver starts at boot from a
 customised QNX image, then drops to an unprivileged user with every
 `procmgr` ability locked.
+
+Next to it runs **`ggai`, an on-device AI advisor** that learns what this
+circuit's current normally looks like and spots a jamming motor seconds
+before the fixed thermal curve would. QNX keeps it on a leash: it may only
+**WARN** or **REQUEST a trip**, never raise a limit or clear a fault. If it
+hogs the CPU or crashes, the protection timing doesn't change (see
+[AI on a leash](#ai-on-a-leash)).
 
 **Result, measured on QNX 8.0:** 1,200 forced short circuits over three
 runs. Every alarm was delivered. Detection to relay averaged **22–25 µs
@@ -48,6 +55,58 @@ idle** and **46–49 µs with every CPU saturated**, and the worst case stayed
   while it runs. With full load the average roughly doubles, but the worst
   case stays bounded (see [Results](#results)).
 
+## AI on a leash
+
+| The AI advisor (`ggai`) can | It can never |
+|---|---|
+| read status and the last 256 samples (`GG_DCMD_GET_STATUS`, `GG_DCMD_GET_WAVE`) | raise a limit (`GG_DCMD_SET_LIMITS`) → `EPERM` |
+| send **WARN** or **REQUEST TRIP** (`GG_DCMD_ADVISE`) | clear a trip (`GG_DCMD_RESET`) → `EPERM` |
+| subscribe to trip alarms | send text commands (`write()`) → `EPERM` |
+| use idle CPU at priority 8 | delay the sampler (50) or the relay (60) |
+| | become root or raise its priority (abilities locked) |
+
+How it is enforced:
+
+* **Who is calling is asked from the kernel**, not taken from the
+  message: `client_is_ai()` in [`src/gridguardd.c`](src/gridguardd.c) calls
+  `iofunc_client_info_ext()` on every privileged request. The AI's uid
+  (`-A`, default 521) gets `EPERM`, which is counted in the status and
+  logged to `slog2` as `DENIED`. If that call fails, the caller is treated
+  as the AI (fail closed).
+* **Advice can only add caution.** `GG_DCMD_ADVISE` has no field that could
+  delay, raise or clear anything. The worst a wrong or hijacked AI can do
+  is a nuisance trip.
+* **Crash = logged fallback.** The kernel closes every connection of a dead
+  process, even after `kill -9`. `io_close_ocb` sees the advisor's
+  connection go and logs `AI advisor lost - protection continues on fixed
+  curves only`. An advisor that stays silent for 2 s is shown as OFFLINE.
+* **Scheduling and privileges:** `ggai` lowers itself to `SCHED_RR` 8, then
+  switches to uid 521 and denies + locks every `procmgr` ability.
+
+The model ([`tools/ggai_model.c`](tools/ggai_model.c)) is deliberately
+small and explainable. It is an online Gaussian model of the window mean
+and ripple, learned on the device in the first 5 s, plus a short- and
+long-term trend. It warns when the load is abnormal for this circuit. It
+asks for a trip only when the load is abnormal, still rising, and already
+at ≥ 90 % of the rating: a *developing stall*. Host unit tests
+([`tests/test_ggai_model.c`](tests/test_ggai_model.c), `make test`) replay
+the simulator's load against the driver's own I²t rule:
+
+| Scenario | AI | Fixed curves |
+|---|---|---|
+| 10 min normal load | no warning (max score 1.5) | no trip |
+| motor jams, +4 A over 10 s | warns at 4.2 s, **requests trip at 5.8 s** | I²t trip at 13.4 s (**7.6 s later**) |
+| slow jam, +4 A over 30 s | requests trip at 16.1 s | I²t at 30.8 s |
+| appliance switches on (→ 3.5 A or 4.0 A, steady) | warning only | no trip |
+| sudden jump to 4.7 A (94 % of rating) | requests trip (jam signature, by design) | no trip |
+| 200 ms motor inrush | nothing | nothing |
+| 50 ms short circuit | not needed | instant trip |
+
+On the target, [`scripts/test_ai_guard.sh`](scripts/test_ai_guard.sh)
+checks all of this with PASS/FAIL output: escalation is refused, the AI
+trips the jam earlier than I²t, `ggai --hog 4` doesn't cost a single alarm,
+and `kill -9` is logged while protection continues.
+
 ## What you get
 
 * **Boots straight into protection:** `scripts/mkimage.sh` builds a QNX 8.0
@@ -78,7 +137,9 @@ idle** and **46–49 µs with every CPU saturated**, and the worst case stayed
 | `ClockCycles()` + `SYSPAGE_ENTRY(qtime)` for µs latency and jitter measurement | [`src/sampler.c`](src/sampler.c), [`tools/ggmon.c`](tools/ggmon.c) |
 | **Security policy:** `procmgr_ability()` deny + lock of every ability, switch to an unprivileged uid | [`src/gridguardd.c`](src/gridguardd.c) `drop_privileges()` |
 | **Startup / boot customization:** `mkqnximage` snippets put the binaries in `/system/bin` and start the driver at boot | [`image/system_files.custom`](image/system_files.custom), [`image/post_start.custom`](image/post_start.custom), [`scripts/mkimage.sh`](scripts/mkimage.sh) |
-| **Microkernel isolation:** driver, relay client and load are separate processes talking only through messages | whole design |
+| **Per-client security check:** `iofunc_client_info_ext()` gets the caller's uid from the kernel; the AI is advise-only | [`src/gridguardd.c`](src/gridguardd.c) `client_is_ai()`, `deny_ai()`, `io_devctl()` |
+| **Client-death notification:** the kernel closes a dead process's connections, and `io_close_ocb` turns that into "AI advisor lost" | [`src/gridguardd.c`](src/gridguardd.c) `io_close_ocb()` |
+| **Microkernel isolation:** driver, AI advisor, relay client and load are separate processes talking only through messages | whole design |
 | System logger `slog2` (`slog2_register`, `slog2f`) | [`src/gridguardd.c`](src/gridguardd.c) `log_init()` |
 
 ## Least privilege
@@ -130,6 +191,11 @@ src/sampler.c              1 kHz real-time protection thread, trip + alarm
 src/sources.c              data sources: built-in simulator, UDP (ESP32)
 tools/ggmon.c              live monitor, relay controller, latency benchmark
 tools/ggload.c             CPU hog to stress the scheduler
+tools/ggai.c               AI advisor (advise-only, priority 8, uid 521)
+tools/ggai_model.[ch]      its small on-device model (portable C)
+tests/test_ggai_model.c    host unit tests for the model (make test)
+scripts/test_ai_guard.sh   on-target acceptance test for the AI leash
+scripts/compare_priority.sh  same code at real-time vs "flat" priorities
 tools/udp_sender.py        PC stand-in for the ESP32 node (scenario keys)
 firmware/esp32_udp_sender  Arduino sketch: ESP32 + INA219 -> UDP
 image/*.custom             mkqnximage snippets: install + start at boot
@@ -196,6 +262,13 @@ echo "inject 4 10000" > /dev/gridguard  # ~6 A on a 5 A circuit -> I²t trip
 ggmon -b 200                            # latency benchmark
 ggload -t 15 & ggmon -b 200             # same benchmark with every CPU busy
 slog2info -b gridguard                  # driver log
+
+# AI advisor (start as root; it drops to uid 521 itself)
+ggai -U 521:521 &                       # learns 5 s, then advises
+echo "ramp 4 10000" > /dev/gridguard; ggmon -W 30   # jam: AI trips it early
+ggai -U 521:521 --try-escalate          # every forbidden request -> EPERM
+sh scripts/test_ai_guard.sh             # full PASS/FAIL acceptance test
+sh scripts/compare_priority.sh          # real-time vs flat priorities
 ```
 
 Sensor data over the network (start the driver with `-s udp`), from any PC:
@@ -264,6 +337,9 @@ The alarm path in the table is measured inside the guest, so it is not
 affected. On real hardware such as a Raspberry Pi 5 or an x86 board,
 expect a much tighter tick. We report the VM numbers as measured instead of
 tuning them.
+
+**AI advisor and priority comparison on the VM:** TODO, to be filled in
+from `scripts/test_ai_guard.sh` and `scripts/compare_priority.sh`.
 
 ## Proof it runs on QNX 8.0
 
