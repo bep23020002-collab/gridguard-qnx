@@ -33,10 +33,15 @@ advisor that **can make the breaker more careful but never less safe**.
   kernel timer pulse, trips on three fixed curves: instantaneous short
   circuit, inverse-time I²t overload, and a silent sensor. Trip alarms reach
   the relay thread through kernel message passing, with no polling.
-- `ggai` is the **AI advisor**. It learned what normal current looks like
-  from **three months of real readings from my own GridGuard board**
-  (209,738 readings), and it spots a motor that is starting to jam. It can
-  only send **WARN** or **REQUEST TRIP**.
+- `ggai` is the **AI advisor**, with two small, explainable models:
+  - a **fast model** that learns this load's normal 1 kHz current in its
+    first 5 s and spots a motor that is starting to jam (current abnormal for
+    this load and still rising). The jam tests use the built-in simulator;
+  - a **slow profile model** trained offline on **three months of real
+    readings from my own GridGuard board** (209,738 readings, one every
+    10 s), which flags a reading that is unusual for that time of day.
+
+  Either way, it can only send **WARN** or **REQUEST TRIP**.
 - **QNX keeps the AI on a leash:**
   - The driver asks the kernel who is calling. Limit changes, resets and
     commands from the AI's uid get `EPERM` and are logged.
@@ -164,6 +169,14 @@ channel to keep its 50.
   AI falls back to the fixed curves.
 - Every claim above is reproducible with a script that prints PASS/FAIL.
 
+## Where it fits, and where it doesn't
+
+GridGuard is for machines where **cutting the power is the safe state**: a
+robot joint, a mobile robot's drive, a conveyor, a medical cart's motor, a
+charger. It protects the power going *into* the motor, not the AI's or the
+controller's commands. It is **not** meant for life-support or other
+equipment where losing power is itself the hazard.
+
 ## Potential impact
 
 Motor and power protection in robots, AMRs, medical carts and pumps, and
@@ -177,8 +190,8 @@ and can change.
 
 ## Innovation & AI creativity
 
-- The AI is a real on-device learner trained on my own three months of
-  data, but it gets **one-way authority**: it can only make the breaker trip
+- The AI learns on the device (the fast model) and from my own three months
+  of recordings (the profile model), but it gets **one-way authority**: it can only make the breaker trip
   earlier. The kernel's view of who is calling enforces that, so nothing
   depends on trusting the AI's code.
 - The leash is tested live, not just claimed: the AI hogs the CPU, gets

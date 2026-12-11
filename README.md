@@ -18,9 +18,12 @@ passing**. The alarm path never polls. The driver starts at boot from a
 customised QNX image, then drops to an unprivileged user with every
 `procmgr` ability locked.
 
-Next to it runs **`ggai`, an on-device AI advisor** trained on three months
-of real readings from my own GridGuard board. It spots a jamming motor
-seconds before the fixed thermal curve would. QNX keeps it on a leash: it
+Next to it runs **`ggai`, an on-device AI advisor** with two small models:
+a fast one that learns this load's normal 1 kHz current in its first 5 s
+and spots a jamming motor seconds before the fixed thermal curve would
+(shown on the built-in simulator), and a slow one trained offline on three
+months of real readings from my own GridGuard board, which flags a 10 s
+reading that is unusual for that time of day. QNX keeps it on a leash: it
 may only **WARN** or **REQUEST a trip**, never raise a limit or clear a
 fault, and its crash or CPU hogging doesn't make the protection miss its
 deadlines (see [AI on a leash](#ai-on-a-leash)).
