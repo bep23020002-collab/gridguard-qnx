@@ -3,6 +3,7 @@
 #   source ~/qnx800/qnxsdp-env.sh
 #   make                    # x86_64 (QNX VM on VirtualBox/VMware/QEMU)
 #   make ARCH=aarch64le     # Raspberry Pi 5 / aarch64 QEMU
+#   make test               # host unit tests of the AI model (any OS, cc)
 #
 # Outputs go to build/$(ARCH)/
 
@@ -14,7 +15,7 @@ OUT     := build/$(ARCH)
 
 DAEMON_SRC := src/gridguardd.c src/sampler.c src/sources.c
 
-all: $(OUT)/gridguardd $(OUT)/ggmon $(OUT)/ggload
+all: $(OUT)/gridguardd $(OUT)/ggmon $(OUT)/ggload $(OUT)/ggai
 
 $(OUT):
 	mkdir -p $@
@@ -28,12 +29,24 @@ $(OUT)/ggmon: tools/ggmon.c include/gridguard.h | $(OUT)
 $(OUT)/ggload: tools/ggload.c | $(OUT)
 	$(CC) $(CFLAGS) -o $@ tools/ggload.c
 
+$(OUT)/ggai: tools/ggai.c tools/ggai_model.c tools/ggai_model.h include/gridguard.h | $(OUT)
+	$(CC) $(CFLAGS) -o $@ tools/ggai.c tools/ggai_model.c -lm
+
+# Host unit tests for the AI model (no QNX needed).
+HOSTCC ?= cc
+test:
+	mkdir -p build/host
+	$(HOSTCC) -std=c11 -Wall -Wextra -O2 -o build/host/test_ggai_model \
+	    tests/test_ggai_model.c tools/ggai_model.c -lm
+	./build/host/test_ggai_model
+
 # Copy binaries to a running QNX target:  make deploy TARGET=root@192.168.x.x
 TARGET ?= qnxuser@localhost
 deploy: all
-	scp $(OUT)/gridguardd $(OUT)/ggmon $(OUT)/ggload scripts/demo.sh $(TARGET):
+	scp $(OUT)/gridguardd $(OUT)/ggmon $(OUT)/ggload $(OUT)/ggai \
+	    scripts/demo.sh scripts/test_ai_guard.sh scripts/compare_priority.sh $(TARGET):
 
 clean:
 	rm -rf build
 
-.PHONY: all deploy clean
+.PHONY: all deploy clean test

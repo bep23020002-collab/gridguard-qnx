@@ -44,6 +44,7 @@ void gg_reset_trip_locked(void)
     gg.st.trip_reason = GG_TRIP_NONE;
     gg.thermal_a2s    = 0.0;
     gg.inject_a       = 0.0f;
+    gg.ramp_a         = 0.0f;
 }
 
 /* Caller holds gg.lock. Latch a trip and notify every subscriber. */
@@ -80,6 +81,13 @@ static void trip_locked(gg_trip_reason_t why)
            "TRIP %s at I=%.2f A, sample %llu, %u client(s) notified",
            gg_reason_str(why), gg.st.current_a,
            (unsigned long long)gg.st.samples, delivered);
+}
+
+/* Caller holds gg.lock. Trip on behalf of a client (the AI advisor).
+ * A trip can only make the system safer, so this needs no limits check. */
+void gg_request_trip_locked(gg_trip_reason_t why)
+{
+    trip_locked(why);
 }
 
 /* Caller holds gg.lock. One protection step of length dt seconds. */
@@ -190,6 +198,8 @@ static void *sampler_thread(void *arg)
             gg_source_sim_step_locked(now);
 
         protect_locked(dt, now);
+        /* keep a copy for GG_DCMD_GET_WAVE (read-only use by the AI) */
+        gg.wave[gg.st.samples % GG_WAVE_LEN] = gg.raw_current_a;
         gg.st.samples++;
 
         pthread_mutex_unlock(&gg.lock);

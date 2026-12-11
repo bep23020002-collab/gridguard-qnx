@@ -47,6 +47,17 @@ typedef struct {
     /* simulator fault injection */
     float    inject_a;
     uint64_t inject_until_ns;
+    float    ramp_a;          /* slowly growing extra load ("motor jamming") */
+    uint64_t ramp_start_ns;
+    uint64_t ramp_dur_ns;
+
+    /* waveform ring buffer for GG_DCMD_GET_WAVE (written by the sampler) */
+    float    wave[GG_WAVE_LEN];
+
+    /* AI advisor bookkeeping (advise-only, see io_devctl) */
+    int           ai_uid;     /* uid that is restricted to advise-only     */
+    iofunc_ocb_t *ai_ocb;     /* connection of the current advisor         */
+    uint64_t      ai_last_ns; /* time of its last advice                   */
 
     gg_client_t clients[GG_MAX_CLIENTS];
 } gg_ctx_t;
@@ -56,6 +67,7 @@ extern gg_ctx_t gg;
 /* sampler.c */
 int  gg_sampler_start(void);
 void gg_reset_trip_locked(void);
+void gg_request_trip_locked(gg_trip_reason_t why);
 
 /* sources.c */
 int  gg_source_start(void);

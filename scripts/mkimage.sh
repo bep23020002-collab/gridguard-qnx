@@ -16,7 +16,7 @@ dir=${1:?usage: scripts/mkimage.sh <mkqnximage-dir>}
 make -C "$repo"
 mkdir -p "$dir/local/snippets" "$dir/local/gridguard"
 cp "$repo"/build/x86_64/gridguardd "$repo"/build/x86_64/ggmon \
-   "$repo"/build/x86_64/ggload "$dir/local/gridguard/"
+   "$repo"/build/x86_64/ggload "$repo"/build/x86_64/ggai "$dir/local/gridguard/"
 cp "$repo"/image/system_files.custom "$repo"/image/post_start.custom \
    "$dir/local/snippets/"
 

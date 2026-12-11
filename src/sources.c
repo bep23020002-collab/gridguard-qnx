@@ -33,6 +33,14 @@ void gg_source_sim_step_locked(uint64_t now_ns)
                    + 0.05 * ((double)rand() / RAND_MAX - 0.5);
     double v = 240.0 + 2.0 * sin(2.0 * M_PI * 0.05 * t);
 
+    /* "ramp": a load that keeps growing, like a motor slowly jamming.
+     * Rises linearly to ramp_a, then stays there until reset. */
+    if (gg.ramp_a != 0.0f && now_ns >= gg.ramp_start_ns) {
+        double f = gg.ramp_dur_ns
+                 ? (double)(now_ns - gg.ramp_start_ns) / gg.ramp_dur_ns : 1.0;
+        i += gg.ramp_a * (f > 1.0 ? 1.0 : f);
+    }
+
     if (gg.inject_a != 0.0f) {
         if (now_ns < gg.inject_until_ns)
             i += gg.inject_a;

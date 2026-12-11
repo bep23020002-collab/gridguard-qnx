@@ -58,13 +58,14 @@ static double cycles_to_us(uint64_t c) { return (double)c * 1e6 / (double)cps; }
 
 int main(int argc, char **argv)
 {
-    int prio = 60, bench = 0, opt;
-    while ((opt = getopt(argc, argv, "b:q:")) != -1) {
+    int prio = 60, bench = 0, wait_s = 0, opt;
+    while ((opt = getopt(argc, argv, "b:q:W:")) != -1) {
         switch (opt) {
-        case 'b': bench = atoi(optarg); break;
-        case 'q': prio  = atoi(optarg); break;
+        case 'b': bench  = atoi(optarg); break;
+        case 'q': prio   = atoi(optarg); break;
+        case 'W': wait_s = atoi(optarg); break;
         default:
-            fprintf(stderr, "usage: %s [-b rounds] [-q prio]\n", argv[0]);
+            fprintf(stderr, "usage: %s [-b rounds] [-q prio] [-W secs]\n", argv[0]);
             return EXIT_FAILURE;
         }
     }
@@ -98,14 +99,47 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
+    /* ---------------------------------------------------- wait for a trip */
+    if (wait_s > 0) {
+        /* Used by the test scripts: start a scenario, then measure how long
+         * until the breaker trips, and why. */
+        uint64_t t0 = ClockCycles();
+        struct _pulse p;
+        uint64_t timeout = (uint64_t)wait_s * 1000000000ull;
+        TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, NULL, &timeout, NULL);
+        if (MsgReceivePulse(chid, &p, sizeof p, NULL) == -1) {
+            printf("no trip within %d s\n", wait_s);
+            return 2;
+        }
+        uint64_t now = ClockCycles();
+        gg_status_t s;
+        get_status(&s);
+        printf("TRIP after %.2f s: %s at I=%.2f A (detect -> relay %.1f us)\n",
+               cycles_to_us(now - t0) / 1e6, gg_reason_str(s.trip_reason),
+               s.current_a, cycles_to_us(now - s.trip_cycles));
+        return 0;
+    }
+
     /* ---------------------------------------------------- benchmark */
     if (bench > 0) {
         double min = 1e12, max = 0, sum = 0;
+        double fmin = 1e12, fmax = 0, fsum = 0;  /* fault injected -> relay */
+        int got = 0, missed = 0;
         gg_status_t s;
         printf("benchmark: %d forced short-circuit trips, relay prio %d\n",
                bench, prio);
         for (int i = 0; i < bench; i++) {
+            /* drop a late alarm from a previous round, if any */
+            for (;;) {
+                struct _pulse old;
+                uint64_t zero = 0;
+                TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, NULL,
+                             &zero, NULL);
+                if (MsgReceivePulse(chid, &old, sizeof old, NULL) == -1)
+                    break;
+            }
             send_cmd("reset");
+            uint64_t t_fault = ClockCycles();
             send_cmd("inject 40 20"); /* 40 A for 20 ms -> instant trip */
 
             struct _pulse p;
@@ -113,7 +147,10 @@ int main(int argc, char **argv)
             TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, NULL,
                          &timeout, NULL);
             if (MsgReceivePulse(chid, &p, sizeof p, NULL) == -1) {
-                fprintf(stderr, "round %d: no alarm (%s)\n", i, strerror(errno));
+                /* the 20 ms fault came and went without a trip */
+                fprintf(stderr, "round %d: MISSED - no alarm (%s)\n", i,
+                        strerror(errno));
+                missed++;
                 continue;
             }
             uint64_t now = ClockCycles();
@@ -124,12 +161,23 @@ int main(int argc, char **argv)
             if (us < min) min = us;
             if (us > max) max = us;
             sum += us;
+            double fus = cycles_to_us(now - t_fault);
+            if (fus < fmin) fmin = fus;
+            if (fus > fmax) fmax = fus;
+            fsum += fus;
+            got++;
             usleep(30000); /* let the injected fault end */
         }
         get_status(&s);
+        if (got == 0) got = 1, min = max = fmin = fmax = 0; /* avoid /0 */
+        printf("alarms received: %d of %d (%d MISSED)\n",
+               bench - missed, bench, missed);
         printf("alarm latency (fault detected -> relay thread running):\n"
                "  min %.1f us   avg %.1f us   max %.1f us\n",
-               min, sum / bench, max);
+               min, sum / got, max);
+        printf("end to end (fault injected -> relay thread running):\n"
+               "  min %.1f us   avg %.1f us   max %.1f us\n",
+               fmin, fsum / got, fmax);
         printf("sampler: %llu samples, max tick jitter %u us\n",
                (unsigned long long)s.samples, s.max_jitter_us);
         send_cmd("reset");
