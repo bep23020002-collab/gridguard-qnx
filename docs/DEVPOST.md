@@ -56,14 +56,15 @@ safe**.
 
 | Test | Result |
 |---|---|
-| Motor jams (+4 A over 10 s, 5 A circuit), fixed I²t curve only | THERMAL-OVERLOAD trip after **13.15 s** (at 5.84 A) |
-| Same jam, with the AI advisor | AI-REQUESTED trip after **7.35 s** (at 4.60 A): **5.8 s earlier**, before the current ever reached the rating |
+| Motor jams (+4 A over 10 s, 5 A circuit), fixed I²t curve only | THERMAL-OVERLOAD trip after **13.0–13.2 s** |
+| Same jam, with the AI advisor | AI-REQUESTED trip after **5.6–7.4 s** (at 4.6 A): **about 6–7 s earlier**, before the current ever reached the rating |
 | AI tries to raise the trip limit to 1000 A, clear a trip, write commands, become root | all refused (`EPERM`), counted and logged |
-| AI tries to raise its own priority to 63 | **our test caught a real hole**: QNX lets unprivileged threads use 1–63 by default, above the relay (60). Fixed by booting with `procnto -P 20` (unprivileged ceiling 19): **[VM: verify EPERM]** |
-| AI burns every CPU (`ggai --hog 4`) during 200 forced short circuits | **200 / 200** alarms, avg **36.8 µs**, max **299 µs** |
-| AI killed with `kill -9` | "AI advisor lost - protection continues on fixed curves only" logged; **50 / 50** short circuits still tripped (avg 32.8 µs, max 91 µs) |
-| Protection at real-time priority (50/60) vs **same code at the load's priority (10)**, every CPU busy, 200 short circuits each | alarm latency avg **50 µs vs 2,611 µs (52× slower)**, max **0.44 ms vs 10.0 ms**; fault-to-relay max 4.1 ms vs 16.0 ms; 0 missed in both |
-| Real-data profile, SYNTHETIC faults on the held-out real day | overload ramp: WARN after 51 s, REQUEST TRIP after 520 s; motor stall (PF 0.45): WARN after 20 s; voltage sag: WARN after 40 s |
+| AI tries to raise its own priority to 63 | **our test caught a real hole**: QNX lets unprivileged threads use 1–63 by default, above the relay (60). Fixed by booting with `procnto -P 20` (unprivileged ceiling 19): now **refused (`EPERM`)**, 9/9 checks pass |
+| AI burns every CPU (`ggai --hog 4`) during 200 forced short circuits | **200 / 200** alarms in both runs, avg **37–61 µs**, max **0.3–0.42 ms** |
+| AI killed with `kill -9` | "AI advisor lost - protection continues on fixed curves only" logged; **50 / 50** short circuits still tripped (avg 26–33 µs, max < 0.1 ms) |
+| Protection at real-time priority (50/60) vs **same code at the load's priority (10)**, every CPU busy, 200 short circuits each | alarm latency avg **50–68 µs vs 2.6–2.7 ms (39–52× slower)**, max **0.44–0.65 ms vs 7.9–10.0 ms**; 0 missed in both (two runs) |
+| Real day replayed into QNX (`replay_csv.py`) + SYNTHETIC overload on top | real data: all "normal" (z 0.1–0.8); overload: WARN after 0.8 s, REQUEST TRIP after 8.7 s, AI-REQUESTED trip at 11.8 A, below the 13 A rating; SYNTHETIC short: instant SHORT-CIRCUIT trip at 40 A |
+| Real-data profile, SYNTHETIC faults on the held-out real day (offline) | overload ramp: WARN after 51 s, REQUEST TRIP after 520 s; motor stall (PF 0.45): WARN after 20 s; voltage sag: WARN after 40 s |
 | Earlier runs: 1,200 forced short circuits, driver unprivileged | 1,200 / 1,200 alarms; avg 22–25 µs idle, 46–49 µs with every CPU saturated; max < 0.5 ms |
 
 The AI model is unit-tested on the host (`make test`). It never warns on
@@ -126,7 +127,13 @@ simulated jam.
 - **Security policy:** `procmgr_ability()` deny + lock in both the driver
   (uid 520) and the AI (uid 521), each with a self-test.
 - **Boot customization:** `mkqnximage` snippets (`image/*.custom`) install
-  the binaries and start the driver and the AI at boot.
+  the binaries and start the driver and the AI at boot, and
+  `image/options.gridguard` boots `procnto -P 20`, so no unprivileged
+  process can use a priority above 19.
+- **Fixed-priority channel:** the sampler's timer pulse arrives on a
+  `_NTO_CHF_FIXED_PRIORITY` channel. Without it, the pulse priority is
+  clamped to the unprivileged range after the driver drops root, and the
+  sampler would fall from 50 to 19.
 - **Measurement:** `ClockCycles()` on both sides of the alarm path, plus
   `ggmon -b` (benchmark, missed-alarm count), `ggmon -W` (time to trip),
   `ggload`, `ggai --hog`, and `slog2` throughout.

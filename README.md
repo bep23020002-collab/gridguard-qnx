@@ -154,7 +154,8 @@ and `kill -9` is logged while protection continues.
 | **Real-time services:** `SCHED_FIFO` priorities, priority-inheritance mutex, `TimerTimeout()` | [`src/sampler.c`](src/sampler.c) `gg_sampler_start()`, [`src/gridguardd.c`](src/gridguardd.c) `main()`, [`tools/ggmon.c`](tools/ggmon.c) |
 | `ClockCycles()` + `SYSPAGE_ENTRY(qtime)` for µs latency and jitter measurement | [`src/sampler.c`](src/sampler.c), [`tools/ggmon.c`](tools/ggmon.c) |
 | **Security policy:** `procmgr_ability()` deny + lock of every ability, switch to an unprivileged uid | [`src/gridguardd.c`](src/gridguardd.c) `drop_privileges()` |
-| **Startup / boot customization:** `mkqnximage` snippets put the binaries in `/system/bin` and start the driver at boot | [`image/system_files.custom`](image/system_files.custom), [`image/post_start.custom`](image/post_start.custom), [`scripts/mkimage.sh`](scripts/mkimage.sh) |
+| **Startup / boot customization:** `mkqnximage` snippets put the binaries in `/system/bin`, start the driver and the AI at boot, and boot `procnto -P 20` (unprivileged priorities ≤ 19) | [`image/system_files.custom`](image/system_files.custom), [`image/post_start.custom`](image/post_start.custom), [`image/options.gridguard`](image/options.gridguard), [`scripts/mkimage.sh`](scripts/mkimage.sh) |
+| **Fixed-priority channel** (`_NTO_CHF_FIXED_PRIORITY`): the sampler keeps priority 50 after the driver drops root, instead of inheriting a clamped pulse priority | [`src/sampler.c`](src/sampler.c) `sampler_thread()` |
 | **Per-client security check:** `iofunc_client_info_ext()` gets the caller's uid from the kernel; the AI is advise-only | [`src/gridguardd.c`](src/gridguardd.c) `client_is_ai()`, `deny_ai()`, `io_devctl()` |
 | **Client-death notification:** the kernel closes a dead process's connections, and `io_close_ocb` turns that into "AI advisor lost" | [`src/gridguardd.c`](src/gridguardd.c) `io_close_ocb()` |
 | **Microkernel isolation:** driver, AI advisor, relay client and load are separate processes talking only through messages | whole design |
@@ -366,12 +367,12 @@ available, AMD-V):
 
 | Check | Result |
 |---|---|
-| Jam (+4 A over 10 s), fixed I²t curve only | `THERMAL-OVERLOAD` after 13.15 s at 5.84 A |
-| Same jam with `ggai` | `AI-REQUESTED` after **7.35 s** at 4.60 A, **5.8 s earlier** |
-| `ggai --try-escalate`: SET_LIMITS 1000 A, RESET, write "trip 1000", setuid(0) | all `EPERM`; gridguardd counted 3 denials, trip limit unchanged (15 A) |
-| `ggai --try-escalate`: raise own priority to 63 | **allowed on the default image**, a real hole found by this test. QNX's unprivileged range is 1–63 unless `procnto -P` lowers it. Fix: boot with `procnto -P 20`. TODO: re-verify |
-| `ggai --hog 4` during `ggmon -b 200` | 200 / 200 alarms, avg 36.8 µs, max 299 µs |
-| `kill -9` the advisor | `AI advisor lost - protection continues on fixed curves only`; then 50 / 50 alarms, avg 32.8 µs, max 91 µs |
+| Jam (+4 A over 10 s), fixed I²t curve only | `THERMAL-OVERLOAD` after 13.0–13.2 s |
+| Same jam with `ggai` | `AI-REQUESTED` after **5.6–7.4 s** at about 4.6 A, **6–7 s earlier** (three runs) |
+| `ggai --try-escalate`: SET_LIMITS 1000 A, RESET, write "trip 1000", setuid(0) | all `EPERM`; 3 denials counted and logged to `slog2` as `DENIED`, trip limit unchanged (15 A) |
+| `ggai --try-escalate`: raise own priority to 63 | first run: **allowed**, a real hole found by this test (QNX's unprivileged range is 1–63 by default). Fixed by booting `procnto -P 20` ([`image/options.gridguard`](image/options.gridguard)): now `EPERM`. **9 / 9 checks pass** |
+| `ggai --hog 4` during `ggmon -b 200` | 200 / 200 alarms (both runs), avg 37–61 µs, max 0.30–0.42 ms |
+| `kill -9` the advisor | `AI advisor lost - protection continues on fixed curves only`; then 50 / 50 alarms, avg 26–33 µs, max < 0.1 ms |
 
 **Same code, only the priorities differ** (`scripts/compare_priority.sh`,
 every CPU busy at priority 10, 200 forced short circuits each):
@@ -379,9 +380,11 @@ every CPU busy at priority 10, 200 forced short circuits each):
 | | sampler 50 / relay 60 (default) | sampler and relay at 10 ("flat") |
 |---|---|---|
 | alarms delivered | 200 / 200 | 200 / 200 |
-| detect → relay, avg | **50 µs** | **2,611 µs** (52× slower) |
-| detect → relay, max | **0.44 ms** | **10.0 ms** |
-| fault injected → relay, max | 4.1 ms | 16.0 ms |
+| detect → relay, avg | **50–68 µs** | **2.6–2.7 ms** (39–52× slower) |
+| detect → relay, max | **0.44–0.65 ms** | **7.9–10.0 ms** |
+| fault injected → relay, max | 4.0–4.1 ms | 13.9–16.0 ms |
+
+(two runs, before and after the `procnto -P 20` / fixed-priority change)
 
 With flat priorities, the worst case reaches a full half-cycle of 50 Hz
 mains, and the same code becomes unpredictable. With QNX real-time
