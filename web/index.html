@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GridGuard on QNX 8.0</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--mut:#8b949e;--g:#3fb950;--y:#d29922;--r:#f85149;--b:#58a6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,Segoe UI,Helvetica,Arial,sans-serif}
+header{display:flex;justify-content:space-between;align-items:baseline;padding:18px 28px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:28px}h1 span{color:var(--mut);font-weight:400;font-size:18px;margin-left:10px}
+main{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;padding:18px 28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.relay{font-size:40px;font-weight:800;padding:18px;border-radius:10px;text-align:center;letter-spacing:.5px}
+.on{background:#0f2e1a;color:var(--g);border:2px solid var(--g)}.off{background:#3b1113;color:var(--r);border:2px solid var(--r)}
+.row{display:flex;justify-content:space-between;margin:12px 0 4px;color:var(--mut)}.row b{color:var(--tx);font-size:22px}
+.bar{height:22px;background:#0b0f14;border:1px solid var(--line);border-radius:6px;position:relative;overflow:hidden}
+.fill{height:100%;width:0;transition:width .2s}.mark{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--tx)}
+.k{color:var(--mut);width:110px;display:inline-block}.big{font-size:22px;font-weight:700}
+.pill{display:inline-block;padding:2px 12px;border-radius:99px;font-weight:700}
+button{font:inherit;font-weight:700;padding:12px 16px;border-radius:8px;border:1px solid var(--line);background:#21262d;color:var(--tx);cursor:pointer;margin:4px 6px 4px 0}
+button:hover{border-color:var(--b)}#log{font:14px Menlo,Consolas,monospace;height:190px;overflow:auto;color:var(--mut)}
+#log div{border-bottom:1px solid #1f242c;padding:3px 0}.foot{color:var(--mut);font-size:13px;padding:0 28px 18px}
+</style></head><body>
+<header><h1>GridGuard <span>on QNX 8.0 &middot; <span id="title">Delivery robot drive motor (simulated)</span></span></h1><div id="conn" class="pill" style="background:#21262d">connecting&hellip;</div></header>
+<main>
+<section class="card">
+ <div id="relay" class="relay on">RELAY CLOSED &mdash; POWER ON</div>
+ <div class="row"><span>Current</span><b id="cur">&ndash;</b></div>
+ <div class="bar"><div id="curf" class="fill"></div><div id="curm" class="mark"></div></div>
+ <div class="row"><span>Thermal budget (I&sup2;t)</span><b id="heat">&ndash;</b></div>
+ <div class="bar"><div id="heatf" class="fill"></div></div>
+ <p><span class="k">State</span><span id="state" class="big">&ndash;</span> &nbsp; <span id="reason" style="color:var(--mut)"></span></p>
+ <p><span class="k">Limits</span><span id="lim">&ndash;</span></p>
+ <p><span class="k">Sampler</span><span id="samp">&ndash;</span></p>
+ <div style="margin-top:14px"><b>Fault injection (simulator)</b><br>
+ <button onclick="cmd('jam')">Wheel jams (+4 A over 10 s)</button><button onclick="cmd('short')">Short circuit (40 A)</button><button onclick="cmd('reset')">Reset breaker</button></div>
+</section>
+<section class="card">
+ <h3 style="margin:0 0 8px">AI advisor <span style="color:var(--mut);font-weight:400">uid 521 &middot; priority 8 &middot; advise-only</span></h3>
+ <p><span class="k">Status</span><span id="ai" class="pill">&ndash;</span> &nbsp; <span class="k" style="width:auto">advice</span> <span id="adv" class="pill">&ndash;</span></p>
+ <p><span class="k">Says</span><span id="says">&ndash;</span></p>
+ <p><span class="k">Score</span><span id="score">&ndash;</span></p>
+ <p><span class="k">Refused</span><span id="denied" class="big">0</span> privileged requests from the AI (EPERM)</p>
+ <h3 style="margin:18px 0 6px">Events</h3><div id="log"></div>
+</section>
+</main>
+<div class="foot">Served by <code>ggweb</code> running on QNX 8.0, reading <code>/dev/gridguard</code>. Buttons send the same text commands as <code>echo ... &gt; /dev/gridguard</code>; the AI's uid is refused those commands by the driver.</div>
+<script>
+const $=id=>document.getElementById(id);let last={};
+function log(t){const d=document.createElement('div');d.textContent=new Date().toLocaleTimeString()+'  '+t;$('log').prepend(d)}
+function col(c){return c==='r'?'var(--r)':c==='y'?'var(--y)':'var(--g)'}
+async function cmd(c){try{const r=await fetch('/cmd/'+c,{method:'POST'});log('button: '+c+(r.ok?'':' (refused '+r.status+')'))}catch(e){log('button failed')}}
+async function tick(){try{const s=await (await fetch('/status',{cache:'no-store'})).json();
+ $('conn').textContent='live';$('conn').style.background='#0f2e1a';
+ const trip=s.state==='TRIPPED';$('relay').className='relay '+(trip?'off':'on');
+ $('relay').textContent=trip?'RELAY OPEN — POWER CUT':'RELAY CLOSED — POWER ON';
+ const r=s.rated_a||1,full=r*2;$('cur').textContent=s.current_a.toFixed(2)+' A';
+ $('curf').style.width=Math.min(100,s.current_a/full*100)+'%';$('curf').style.background=col(s.current_a>r?'r':s.current_a>0.9*r?'y':'g');
+ $('curm').style.left=(r/full*100)+'%';
+ $('heat').textContent=s.thermal_pct.toFixed(1)+' %';$('heatf').style.width=Math.min(100,s.thermal_pct)+'%';
+ $('heatf').style.background=col(s.thermal_pct>70?'r':s.thermal_pct>30?'y':'g');
+ $('state').textContent=s.state;$('state').style.color=col(trip?'r':s.state==='OVERLOAD'?'y':'g');
+ $('reason').textContent=trip?s.trip_reason:'';
+ $('lim').textContent='rated '+s.rated_a+' A · instant trip '+s.trip_a+' A';
+ $('samp').textContent=s.samples.toLocaleString()+' samples at 1 kHz';
+ $('ai').textContent=s.ai_online?'online':'OFFLINE';$('ai').style.background=s.ai_online?'#0f2e1a':'#3b1113';
+ $('adv').textContent=s.ai_online?s.ai_advice:'–';$('adv').style.background=s.ai_advice==='REQUEST TRIP'?'#3b1113':s.ai_advice==='WARN'?'#3a2a06':'#21262d';
+ $('says').textContent=s.ai_online?s.ai_reason:'(fixed protection curves only)';$('score').textContent=s.ai_score.toFixed(1);
+ $('denied').textContent=s.ai_denied;
+ if(last.state!==undefined){if(s.state!==last.state)log('state '+last.state+' → '+s.state+(trip?' ('+s.trip_reason+')':''));
+  if(s.ai_advice!==last.ai_advice&&s.ai_online)log('AI advice: '+s.ai_advice+' — '+s.ai_reason);
+  if(s.ai_online!==last.ai_online)log(s.ai_online?'AI advisor online':'AI advisor LOST — fixed curves only');
+  if(s.ai_denied>last.ai_denied)log('AI request refused (EPERM) ×'+(s.ai_denied-last.ai_denied))}
+ last=s}catch(e){$('conn').textContent='offline';$('conn').style.background='#3b1113'}}
+setInterval(tick,250);tick();
+</script></body></html>

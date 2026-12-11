@@ -12,3 +12,6 @@ waitfor /dev/gridguard 5
 # never raise itself above priority 19, i.e. never above the sampler or relay.
 echo "Starting ggai (AI advisor, advise-only)"
 /system/bin/ggai -U 521:521 > /dev/null &
+# Web panel on port 8080 (host-only network), its own uid 522, abilities locked.
+echo "Starting ggweb (web panel on port 8080)"
+/system/bin/ggweb -U 522:522 > /dev/null 2>&1 < /dev/null &

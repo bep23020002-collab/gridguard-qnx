@@ -15,7 +15,7 @@ OUT     := build/$(ARCH)
 
 DAEMON_SRC := src/gridguardd.c src/sampler.c src/sources.c
 
-all: $(OUT)/gridguardd $(OUT)/ggmon $(OUT)/ggload $(OUT)/ggai $(OUT)/ggpanel
+all: $(OUT)/gridguardd $(OUT)/ggmon $(OUT)/ggload $(OUT)/ggai $(OUT)/ggpanel $(OUT)/ggweb
 
 $(OUT):
 	mkdir -p $@
@@ -35,6 +35,9 @@ $(OUT)/ggai: tools/ggai.c tools/ggai_model.c tools/ggai_model.h tools/ggai_profi
 $(OUT)/ggpanel: tools/ggpanel.c include/gridguard.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ tools/ggpanel.c
 
+$(OUT)/ggweb: tools/ggweb.c tools/ggweb_page.h include/gridguard.h | $(OUT)
+	$(CC) $(CFLAGS) -o $@ tools/ggweb.c -lsocket
+
 # Host unit tests for the AI model (no QNX needed).
 HOSTCC ?= cc
 test:
@@ -49,7 +52,7 @@ test:
 # Copy binaries to a running QNX target:  make deploy TARGET=root@192.168.x.x
 TARGET ?= qnxuser@localhost
 deploy: all
-	scp $(OUT)/gridguardd $(OUT)/ggmon $(OUT)/ggload $(OUT)/ggai $(OUT)/ggpanel \
+	scp $(OUT)/gridguardd $(OUT)/ggmon $(OUT)/ggload $(OUT)/ggai $(OUT)/ggpanel $(OUT)/ggweb \
 	    scripts/demo.sh scripts/test_ai_guard.sh scripts/compare_priority.sh $(TARGET):
 
 clean:
