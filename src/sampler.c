@@ -43,6 +43,7 @@ void gg_reset_trip_locked(void)
     gg.st.state       = GG_STATE_NORMAL;
     gg.st.trip_reason = GG_TRIP_NONE;
     gg.thermal_a2s    = 0.0;
+    gg.theta          = 0.0;
     gg.inject_a       = 0.0f;
     gg.ramp_a         = 0.0f;
 }
@@ -121,6 +122,23 @@ static void protect_locked(double dt, uint64_t now_ns)
     /* 1) instantaneous (magnetic) trip */
     if (fabsf(i) >= L->trip_a) {
         trip_locked(GG_TRIP_SHORT);
+        return;
+    }
+
+    /* 2a) optional: IEC 60947-4-1 trip-class-10-style thermal image.
+     *     theta follows (I/Ie)^2 with time constant 200 s and trips at
+     *     (1.05)^2, i.e. t = tau * ln(k^2 / (k^2 - 1.05^2)) from cold:
+     *     4.3 s at 7.2 x Ie (class 10: 4-10 s), 17 s at 1.5 x Ie from hot
+     *     (< 2 min), no trip at 1.05 x Ie - inside the class 10 limits
+     *     (checked in tests/test_ggai_model.c). Used to compare the AI against a
+     *     standard motor-protection curve instead of the short demo curve. */
+    if (gg.curve == 1) {
+        const double k = (double)i / L->rated_a, tau = 200.0, lim = 1.05 * 1.05;
+        gg.theta += (k * k - gg.theta) * (dt / tau);
+        gg.st.state = k > 1.0 ? GG_STATE_OVERLOAD : GG_STATE_NORMAL;
+        gg.st.thermal_pct = (float)(100.0 * gg.theta / lim);
+        if (gg.theta >= lim)
+            trip_locked(GG_TRIP_OVERLOAD);
         return;
     }
 

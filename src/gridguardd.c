@@ -15,6 +15,8 @@
  *                   [-r rated_A] [-t trip_A] [-k i2t_A2s] [-q prio]
  *                   [-U user|uid:gid] [-R]   (-U: run as user; -R: keep root abilities)
  *                   [-A ai_uid]              (uid restricted to advise-only, default 521)
+ *                   [-c demo|class10]        (thermal curve: short demo I2t, or a
+ *                                             class-10 motor-protection thermal image)
  *
  * SPDX-License-Identifier: MIT
  */
@@ -91,7 +93,7 @@ static int format_status(char *buf, size_t len)
         "voltage      : %7.2f V\n"
         "power        : %7.1f W\n"
         "thermal      : %6.1f %% of I2t budget\n"
-        "limits       : rated %.2f A | trip %.2f A | i2t %.1f A2s\n"
+        "limits       : rated %.2f A | trip %.2f A | thermal curve %s\n"
         "sampler      : %llu samples @ %u us, late ticks (> half a period): %u\n"
         "trips        : %u (last: %u client(s) alarmed)\n"
         "ai advisor   : %s, advice %s, score %.1f, %u ms ago (%u received)\n"
@@ -100,7 +102,8 @@ static int format_status(char *buf, size_t len)
         gg_state_str(s.state), gg_reason_str(s.trip_reason),
         gg.source == GG_SRC_UDP ? "udp (ESP32)" : "sim",
         s.current_a, s.voltage_v, s.power_w, s.thermal_pct,
-        s.limits.rated_a, s.limits.trip_a, s.limits.i2t_limit,
+        s.limits.rated_a, s.limits.trip_a,
+        gg.curve ? "IEC class 10 (tau 200 s)" : "demo I2t",
         (unsigned long long)s.samples, s.period_us,
         s.late_ticks,
         s.trip_count, s.clients_notified,
@@ -404,7 +407,7 @@ static void usage(const char *argv0)
     fprintf(stderr,
         "usage: %s [-s sim|udp] [-p period_us] [-P udp_port]\n"
         "          [-r rated_A] [-t trip_A] [-k i2t_A2s] [-q sampler_prio]\n"
-        "          [-U user|uid:gid] [-R] [-A ai_uid]\n",
+        "          [-U user|uid:gid] [-R] [-A ai_uid] [-c demo|class10]\n",
         argv0);
     exit(EXIT_FAILURE);
 }
@@ -506,8 +509,13 @@ int main(int argc, char **argv)
 
     int opt;
     gg.ai_uid = 521;
-    while ((opt = getopt(argc, argv, "s:p:P:r:t:k:q:U:RA:")) != -1) {
+    while ((opt = getopt(argc, argv, "s:p:P:r:t:k:q:U:RA:c:")) != -1) {
         switch (opt) {
+        case 'c':
+            if      (strcmp(optarg, "class10") == 0) gg.curve = 1;
+            else if (strcmp(optarg, "demo") == 0)    gg.curve = 0;
+            else usage(argv[0]);
+            break;
         case 'A': gg.ai_uid   = atoi(optarg); break;
         case 'U': run_as    = optarg; break;
         case 'R': keep_root = 1;      break;
@@ -529,6 +537,7 @@ int main(int argc, char **argv)
         usage(argv[0]);
 
     gg.st.period_us = gg.period_us;
+    gg.st.curve     = (uint32_t)gg.curve;
     gg.st.source    = (uint32_t)gg.source;
     gg.st.limits    = gg.limits;
 

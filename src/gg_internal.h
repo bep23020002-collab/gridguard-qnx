@@ -38,6 +38,8 @@ typedef struct {
     /* live values written by the sampler */
     gg_status_t st;
     double      thermal_a2s; /* accumulated I^2*t above rating (A^2*s)      */
+    int         curve;       /* 0 demo I2t, 1 class-10 thermal image       */
+    double      theta;       /* class 10: thermal image, (I/rated)^2 units */
 
     /* latest raw reading from the active source */
     float    raw_current_a;

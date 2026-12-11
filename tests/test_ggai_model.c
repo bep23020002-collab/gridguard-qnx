@@ -150,6 +150,39 @@ int main(void)
     CHECK(r.ai_trip_t < 0, "inrush transient: no AI trip");
     CHECK(r.i2t_trip_t < 0, "inrush transient: no driver trip either");
 
+    printf("the class-10 style thermal image meets the IEC 60947-4-1 trip class 10 limits\n");
+    {
+        /* 7.2 x Ie from cold: 4 s < t <= 10 s; 1.5 x Ie from hot (after
+         * running at Ie): t < 2 min; 1.05 x Ie from cold: no trip within 2 h */
+        double k_tests[3] = { 7.2, 1.5, 1.05 }, start[3] = { 0, 1.0, 0 };
+        double tt[3];
+        for (int n = 0; n < 3; n++) {
+            double theta = start[n], t = 0, k = k_tests[n];
+            while (t < 7200.0 && theta < 1.05 * 1.05) { theta += (k * k - theta) * (0.001 / 200.0); t += 0.001; }
+            tt[n] = t;
+        }
+        CHECK(tt[0] > 4.0 && tt[0] <= 10.0, "7.2 x Ie (cold) trips in %.1f s (class 10: 4-10 s)", tt[0]);
+        CHECK(tt[1] < 120.0, "1.5 x Ie (hot) trips in %.1f s (class 10: < 2 min)", tt[1]);
+        CHECK(tt[2] >= 7200.0, "1.05 x Ie (cold) does not trip within 2 h");
+    }
+    printf("same jam, compared with an IEC class-10 style thermal image (tau 200 s)\n");
+    {
+        double theta = 0, t_c10 = -1;
+        for (long k = 0; k < (long)(900 * FS); k++) {
+            double t = k / FS;
+            double i = 2.0 + 0.4 * sin(2 * M_PI * 0.2 * t) + ramp(t);
+            double x = i / RATED;
+            theta += (x * x - theta) * (1.0 / FS / 200.0);
+            if (theta >= 1.05 * 1.05) { t_c10 = t; break; }
+        }
+        r = run(60, ramp);
+        printf("       AI trip %.2f s after the jam, class-10 trip %.1f s after the jam\n",
+               r.ai_trip_t - 20, t_c10 - 20);
+        CHECK(t_c10 > 0 && r.ai_trip_t > 0 && t_c10 - r.ai_trip_t > 60,
+              "AI is more than a minute ahead of a standard class-10 curve (%.0f s)",
+              t_c10 - r.ai_trip_t);
+    }
+
     printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "ALL PASSED",
            failures, failures == 1 ? "" : "s");
     return failures ? 1 : 0;

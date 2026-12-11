@@ -91,6 +91,10 @@ typedef struct {
     /* GridGuard's own sampling deadline: ticks that started more than half
      * a period late (counted after the first second) */
     uint32_t late_ticks;
+
+    /* which thermal curve is active: 0 = short demo I2t, 1 = IEC 60947-4-1
+     * trip-class-10-style thermal image (see src/sampler.c) */
+    uint32_t curve;
 } gg_status_t;
 
 /* Last GG_WAVE_LEN current samples, oldest first (1 sample per period). */
