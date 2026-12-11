@@ -43,6 +43,18 @@
 
 static int fd;
 
+/* gridguardd was restarted: our connection is gone, open a new one. The
+ * device is world-readable/writable, so no privilege is needed for this. */
+static void reconnect(void)
+{
+    close(fd);
+    struct timespec ts = { 0, 300000000 };
+    nanosleep(&ts, NULL);
+    fd = open(GG_DEVICE_PATH, O_RDWR);
+    if (fd != -1)
+        printf("ggai: reconnected to %s\n", GG_DEVICE_PATH);
+}
+
 /* ------------------------------------------------------------ privileges */
 
 static void drop_privileges(const char *ug)
@@ -171,8 +183,10 @@ static int profile_loop(void)
         struct timespec ts = { 0, 50000000 };        /* poll every 50 ms */
         nanosleep(&ts, NULL);
         gg_status_t s;
-        if (devctl(fd, GG_DCMD_GET_STATUS, &s, sizeof s, NULL) != EOK)
+        if (devctl(fd, GG_DCMD_GET_STATUS, &s, sizeof s, NULL) != EOK) {
+            reconnect();
             continue;
+        }
         if (s.state == GG_STATE_TRIPPED) {
             if (!was_tripped)
                 printf("ggai: breaker tripped (%s), waiting for reset\n",
@@ -273,8 +287,10 @@ int main(int argc, char **argv)
         nanosleep(&ts, NULL);
 
         if (devctl(fd, GG_DCMD_GET_STATUS, &s, sizeof s, NULL) != EOK ||
-            devctl(fd, GG_DCMD_GET_WAVE, &w, sizeof w, NULL) != EOK)
+            devctl(fd, GG_DCMD_GET_WAVE, &w, sizeof w, NULL) != EOK) {
+            reconnect();
             continue;
+        }
         if (w.count < GG_WAVE_LEN)
             continue;
 

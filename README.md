@@ -33,7 +33,7 @@ GridGuard met its own deadline of having the relay thread running **within
 1 ms of detecting a fault** in **200 of 200** forced short circuits, also
 while the AI was hogging every CPU, and in 50 of 50 after the AI was killed.
 With the protection lowered to the background load's priority, the same code
-met it only 35 times in 200 (see [Results](#results)).
+met it only 35–40 times in 200 (see [Results](#results)).
 
 **Built during the submission period (2 Nov–15 Dec 2026; in practice all of
 it between 9 and 15 Dec):** everything in this repository. Before the hackathon GridGuard was ESP32 firmware and a web
@@ -357,8 +357,8 @@ shows one `TRIP SHORT-CIRCUIT ... 1 client(s) notified` per trip.
 
 | Check | Result |
 |---|---|
-| Jam (+4 A over 10 s, simulated motor), fixed I²t curve only | `THERMAL-OVERLOAD` after 13.0–13.3 s |
-| Same jam with `ggai` | `AI-REQUESTED` after **5.5–7.4 s** at about 4.6 A, **about 7 s earlier** (5.8–7.7 s over five runs) |
+| Jam (+4 A over 10 s, simulated motor), fixed I²t curve only | `THERMAL-OVERLOAD` after 13.0–13.5 s |
+| Same jam with `ggai` | `AI-REQUESTED` after **5.5–7.4 s** at about 4.6 A, **about 7 s earlier** (5.8–7.7 s over seven runs) |
 | `ggai --try-escalate`: SET_LIMITS 1000 A, RESET, write "trip 1000", setuid(0), priority 63 | all `EPERM`; denials counted and logged to `slog2` as `DENIED`; trip limit unchanged (15 A) |
 | `ggai --hog 4` during `ggmon -b 200` | 200 / 200 alarms, deadline 1 met 200 / 200 |
 | `kill -9` the advisor | `AI advisor lost - protection continues on fixed curves only`; then 50 / 50 alarms, deadline 1 met 50 / 50 |
@@ -379,8 +379,8 @@ every CPU busy at priority 10, 200 forced short circuits each):
 | | sampler 50 / relay 60 (default) | sampler and relay at 10 ("flat") |
 |---|---|---|
 | alarms delivered | 200 / 200 | 200 / 200 |
-| deadline 1 (relay ≤ 1 ms after detection) | **200 / 200 met** | **35 / 200 met** (165 late) |
-| deadline 2 (relay ≤ 10 ms after the fault) | **200 / 200 met** | **195 / 200 met** (5 late) |
+| deadline 1 (relay ≤ 1 ms after detection) | **200 / 200 met** | **35–40 / 200 met** (160–165 late, two runs) |
+| deadline 2 (relay ≤ 10 ms after the fault) | **200 / 200 met** | **191–195 / 200 met** (5–9 late) |
 
 With flat priorities the same code can no longer promise its deadlines.
 With the right QNX priorities it meets them under the same load.

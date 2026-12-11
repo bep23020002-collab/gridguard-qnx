@@ -44,5 +44,6 @@ slay -f gridguardd >/dev/null 2>&1
 sleep 1
 gridguardd -s sim -U 520:520 > /dev/null 2>&1 < /dev/null &
 sleep 1
+ggai -U 521:521 > /dev/null 2>&1 < /dev/null &
 echo
-echo "gridguardd restarted with default priorities"
+echo "gridguardd and ggai restarted with default priorities"
