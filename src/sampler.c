@@ -146,8 +146,12 @@ static void *sampler_thread(void *arg)
     (void)arg;
     pthread_setname_np(0, "gg-sampler");
 
-    /* Private channel + self connection: the timer pulse goes here. */
-    int chid = ChannelCreate(0);
+    /* Private channel + self connection: the timer pulse goes here.
+     * FIXED_PRIORITY: keep the SCHED_FIFO priority this thread was created
+     * with (as root) instead of taking the pulse's priority. After
+     * gridguardd drops to uid 520, procnto -P 20 would otherwise clamp the
+     * pulse, and with it the sampler, to priority 19. */
+    int chid = ChannelCreate(_NTO_CHF_FIXED_PRIORITY);
     int coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
     if (chid == -1 || coid == -1) {
         slog2f(gg_log, 0, SLOG2_ERROR, "channel setup: %s", strerror(errno));
