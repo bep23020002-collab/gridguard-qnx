@@ -14,11 +14,15 @@ Keys (type, then Enter). Every fault is SYNTHETIC and labelled on screen:
     s  short circuit: 40 A for 50 ms of wall time
     c  clear synthetic faults (back to pure recorded data)
     p  pause / resume sending (tests the SENSOR-STALE fail-safe)
+    r  run --reset-cmd (e.g. ssh to QNX: echo reset > /dev/gridguard)
+For unattended recording, --keys "20:o,38:c,39:r,45:s" presses keys at the
+given seconds after start.
 Standard library only; works on Windows, Linux and macOS.
 """
 import argparse
 import queue
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -47,6 +51,12 @@ def main():
     ap.add_argument("--rated", type=float, default=13.0)
     ap.add_argument("--source", default="recorded by a GridGuard board",
                     help="what the data is, shown on screen")
+    ap.add_argument("--keys", default="",
+                    help='timed keys for recording, e.g. "20:o,38:c,39:r,45:s"')
+    ap.add_argument("--reset-cmd", default="",
+                    help="shell command run on key r")
+    ap.add_argument("--duration", type=float, default=0,
+                    help="stop after this many seconds (0 = end of data)")
     a = ap.parse_args()
 
     paths = []
@@ -66,6 +76,11 @@ def main():
     keys = queue.Queue()
     threading.Thread(target=lambda: [keys.put(l.strip()) for l in sys.stdin],
                      daemon=True).start()
+    timed = []
+    for item in filter(None, a.keys.split(",")):
+        at, key = item.split(":")
+        timed.append((float(at), key.strip()))
+    timed.sort()
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
     print(__doc__.split("\n\n")[0])
@@ -76,6 +91,10 @@ def main():
     fault, fault_at, short_until, paused, last_print = None, 0, 0.0, False, 0.0
     while k < len(data):
         now = time.monotonic()
+        if a.duration and now - wall0 > a.duration:
+            break
+        while timed and now - wall0 >= timed[0][0]:
+            keys.put(timed.pop(0)[1])
         rec_t = rec0 + (now - wall0) * a.speed * 1000
         while k + 1 < len(data) and data[k + 1][0] <= rec_t:
             k += 1
@@ -90,6 +109,14 @@ def main():
             elif c == "p":
                 paused = not paused
                 print("paused" if paused else "resumed", flush=True)
+            elif c == "r" and a.reset_cmd:
+                print(">>> reset", flush=True)
+                subprocess.run(a.reset_cmd, shell=True)
+            if c in ("o", "m", "s", "c"):
+                print({"o": ">>> SYNTHETIC overload added",
+                       "m": ">>> SYNTHETIC motor stall added",
+                       "s": ">>> SYNTHETIC short circuit (40 A, 50 ms)",
+                       "c": ">>> synthetic fault cleared"}[c], flush=True)
 
         label = "REAL"
         x = (t - fault_at) / 1000
