@@ -71,9 +71,10 @@ simulated jam.
 
 ## The data, honestly
 
-- **Real:** **[VM: N] days** of readings from my own GridGuard board at home
-  (**[VM: rows]** readings, one about every 10 s: voltage, current, power
-  factor). They are exported from the GridGuard dashboard and used to train
+- **Real:** **[VM: N] days** of readings from my own GridGuard board,
+  measuring **one 13 A socket** at home (**[VM: rows]** readings, one about
+  every 10 s: voltage, current, power factor). The model's rating is 13 A,
+  the rating of a Malaysian BS 1363 socket. They are exported from the GridGuard dashboard and used to train
   `ggai --profile` (`tools/train_ggai.py`). The last day is held out for
   testing: **[VM: x.xx] warnings/day** on it (see `docs/model_card.md`).
 - **Synthetic, and labelled as such:** every fault. The recordings contain

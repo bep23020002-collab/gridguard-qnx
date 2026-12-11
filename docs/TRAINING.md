@@ -31,7 +31,7 @@ data as described below.
    measures (13 for a Malaysian 13 A socket). `--label` describes the data
    and ends up in the model card:
    ```powershell
-   python tools\train_ggai.py data --rated 13 --label "GridGuard board, home, 2026-11 to 2026-12"
+   python tools\train_ggai.py data --rated 13 --label "GridGuard board on one 13 A socket, home, 2026-11 to 2026-12"
    ```
    It prints the number of readings and days used, the warnings per day on
    training and held-out data, and how fast the **synthetic** test faults
