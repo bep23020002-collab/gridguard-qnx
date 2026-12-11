@@ -74,8 +74,11 @@ def main():
                   if ((d[0] + MYT) // 60000) % 1440 >= want), 0)
 
     keys = queue.Queue()
-    threading.Thread(target=lambda: [keys.put(l.strip()) for l in sys.stdin],
-                     daemon=True).start()
+    # Read typed keys only from a real terminal: a reader blocked on a
+    # pipe would also block child processes on Windows (--reset-cmd).
+    if sys.stdin is not None and sys.stdin.isatty():
+        threading.Thread(target=lambda: [keys.put(l.strip()) for l in sys.stdin],
+                         daemon=True).start()
     timed = []
     for item in filter(None, a.keys.split(",")):
         at, key = item.split(":")
@@ -111,7 +114,10 @@ def main():
                 print("paused" if paused else "resumed", flush=True)
             elif c == "r" and a.reset_cmd:
                 print(">>> reset", flush=True)
-                subprocess.run(a.reset_cmd, shell=True)
+                # in the background, so the UDP feed never pauses (a pause
+                # would trip the SENSOR-STALE fail-safe)
+                subprocess.Popen(a.reset_cmd, shell=True,
+                                 stdin=subprocess.DEVNULL)
             if c in ("o", "m", "s", "c"):
                 print({"o": ">>> SYNTHETIC overload added",
                        "m": ">>> SYNTHETIC motor stall added",

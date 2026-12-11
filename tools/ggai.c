@@ -205,9 +205,9 @@ static int profile_loop(void)
         send_advice(d.level, d.score, d.reason);
         last = d;
         if (d.level != last_level || st.n % 30 == 0) {
-            printf("ggai: %02d:00  %-12s z %5.1f  I %6.2f A  5-min mean %6.2f A  %s\n",
-                   d.hour, d.level == 2 ? "REQUEST-TRIP" : d.level == 1 ? "WARN" : "ok",
-                   d.score, s.current_a, d.mean5, d.reason);
+            printf("ggai %02d:00 %-8s z%5.1f %5.2fA %s\n",
+                   d.hour, d.level == 2 ? "REQ-TRIP" : d.level == 1 ? "WARN" : "ok",
+                   d.score, s.current_a, d.reason);
             fflush(stdout);
         }
         last_level = d.level;
@@ -303,7 +303,7 @@ int main(int argc, char **argv)
         advise(&d);
 
         if (d.level != last_level || ++tick % 10 == 0) {
-            printf("ggai: %-12s score %5.1f  mean %5.2f A  trend %+5.2f A/s  %s\n",
+            printf("ggai %-5s z%5.1f %5.2fA %+5.2fA/s %s\n",
                    d.learning ? "LEARNING" :
                    d.level == 2 ? "REQUEST-TRIP" : d.level == 1 ? "WARN" : "ok",
                    d.score, f.mean, d.trend, d.reason);

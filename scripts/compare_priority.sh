@@ -18,9 +18,9 @@ run() {   # $1 = name, $2 = sampler prio, $3 = relay prio
     slay -f ggai >/dev/null 2>&1
     slay -f gridguardd >/dev/null 2>&1
     sleep 1
-    gridguardd -s sim -q $2 -U 520:520 &
+    gridguardd -s sim -q $2 -U 520:520 > /dev/null 2>&1 < /dev/null &
     sleep 1
-    ggload > /dev/null &
+    ggload > /dev/null 2>&1 < /dev/null &
     LOAD=$!
     sleep 1
     ggmon -b $ROUNDS -q $3 2>$T/$1.err | tee $T/$1.txt
@@ -42,7 +42,7 @@ done
 # leave the normal configuration running
 slay -f gridguardd >/dev/null 2>&1
 sleep 1
-gridguardd -s sim -U 520:520 &
+gridguardd -s sim -U 520:520 > /dev/null 2>&1 < /dev/null &
 sleep 1
 echo
 echo "gridguardd restarted with default priorities"

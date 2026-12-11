@@ -51,7 +51,7 @@ run "slog2info -b gridguard | grep DENIED | tail -n 3"
 sleep $((P * 2))
 
 banner 5 "Rogue AI burns every CPU - 200 forced short circuits"
-ggai -U 521:521 --hog 4 > /dev/null 2>&1 &
+ggai -U 521:521 --hog 4 > /dev/null 2>&1 < /dev/null &
 AI=$!
 sleep 7
 run "ggmon -b 200"
@@ -71,9 +71,9 @@ sleep $((P * 3))
 
 banner 8 "Restoring the boot-time setup"
 slay -f gridguardd >/dev/null 2>&1; sleep 1
-gridguardd -s sim -U 520:520 &
+gridguardd -s sim -U 520:520 > /dev/null 2>&1 < /dev/null &
 sleep 1
-ggai -U 521:521 > /dev/null 2>&1 &
+ggai -U 521:521 > /dev/null 2>&1 < /dev/null &
 sleep 1
 run "grep -E 'state|ai advisor' /dev/gridguard"
 echo
