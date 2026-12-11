@@ -102,6 +102,24 @@ the simulator's load against the driver's own I²t rule:
 | 200 ms motor inrush | nothing | nothing |
 | 50 ms short circuit | not needed | instant trip |
 
+### Real-data mode (`ggai --profile`)
+
+The advisor has a second model for **real recordings from GridGuard
+boards** (one reading about every 10 s: V, I, PF). It is trained offline
+with [`tools/train_ggai.py`](tools/train_ggai.py) (standard-library
+Python), and compiled into `ggai` as
+[`tools/ggai_profile.h`](tools/ggai_profile.h). It learns, per hour of
+the day, what the 5-minute mean current normally looks like, plus baselines
+for the voltage and the power factor. It flags slow, subtle problems. Fast
+faults stay with the 1 kHz fixed curves. Real days can be replayed into
+QNX over the UDP feed with [`tools/replay_csv.py`](tools/replay_csv.py),
+optionally with clearly labelled synthetic faults on top. See
+[`docs/TRAINING.md`](docs/TRAINING.md) and the generated
+[`docs/model_card.md`](docs/model_card.md) for what it was trained on and
+how it was tested. Only aggregates and one anonymised day
+([`data_sample/`](data_sample)) are published. `make test` checks that the
+C model on QNX matches the Python one reading by reading.
+
 On the target, [`scripts/test_ai_guard.sh`](scripts/test_ai_guard.sh)
 checks all of this with PASS/FAIL output: escalation is refused, the AI
 trips the jam earlier than I²t, `ggai --hog 4` doesn't cost a single alarm,
@@ -194,6 +212,11 @@ tools/ggload.c             CPU hog to stress the scheduler
 tools/ggai.c               AI advisor (advise-only, priority 8, uid 521)
 tools/ggai_model.[ch]      its small on-device model (portable C)
 tests/test_ggai_model.c    host unit tests for the model (make test)
+tools/train_ggai.py        train the real-data profile (stdlib Python)
+tools/ggai_profile.h       generated profile compiled into ggai
+tools/replay_csv.py        replay dashboard CSV exports into QNX over UDP
+tests/test_ggai_profile.c  C vs Python parity test for the profile
+docs/TRAINING.md           how to train on real data (Windows steps)
 scripts/test_ai_guard.sh   on-target acceptance test for the AI leash
 scripts/compare_priority.sh  same code at real-time vs "flat" priorities
 tools/udp_sender.py        PC stand-in for the ESP32 node (scenario keys)

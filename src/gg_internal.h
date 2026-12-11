@@ -43,6 +43,9 @@ typedef struct {
     float    raw_current_a;
     float    raw_voltage_v;
     uint64_t raw_stamp_ns;   /* CLOCK_MONOTONIC time of the raw reading    */
+    float    raw_pf;         /* optional extra UDP fields                  */
+    int64_t  raw_epoch_ms;
+    uint32_t raw_seq;
 
     /* simulator fault injection */
     float    inject_a;

@@ -69,6 +69,22 @@ The AI model is unit-tested on the host (`make test`). It never warns on
 below 90% of the rating, and asks for the trip 7.6 s before I²t in the
 simulated jam.
 
+## The data, honestly
+
+- **Real:** **[VM: N] days** of readings from my own GridGuard board at home
+  (**[VM: rows]** readings, one about every 10 s: voltage, current, power
+  factor). They are exported from the GridGuard dashboard and used to train
+  `ggai --profile` (`tools/train_ggai.py`). The last day is held out for
+  testing: **[VM: x.xx] warnings/day** on it (see `docs/model_card.md`).
+- **Synthetic, and labelled as such:** every fault. The recordings contain
+  no known faults, so overloads, motor stalls and short circuits are
+  injected by the scripts, and the screen and logs say "SYNTHETIC". The
+  system's own outputs are never used as ground truth.
+- **Simulated:** the 1 kHz waveform used for the jam and latency tests is
+  the built-in simulator.
+- **Privacy:** only hourly aggregates and one anonymised day (date shifted,
+  device id removed) are public. The full history stays on my PC.
+
 ## Why QNX, why not a cheap breaker, why not Linux?
 
 - **A cheap breaker** has one fixed curve. It cannot learn a motor's normal

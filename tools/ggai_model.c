@@ -143,3 +143,91 @@ void ggai_step(ggai_model_t *m, const ggai_features_t *f, double rated_a,
                  f->mean, d->score);
     }
 }
+
+/* ===================================================================== */
+/* Profile mode: keep in step with tools/train_ggai.py                   */
+
+#define R_WIN_MS   300000LL
+#define R_MED_N    5
+#define R_RISE_N   6
+#define R_PF_MIN_I 0.5f
+#define R_HOLD_N   3
+#define R_TRIP_FRAC 0.9f
+
+void ggai_rstate_init(ggai_rstate_t *s)
+{
+    memset(s, 0, sizeof *s);
+}
+
+static double median_n(const float *x, int n)
+{
+    float a[R_MED_N];
+    for (int k = 0; k < n; k++) a[k] = x[k];
+    for (int k = 1; k < n; k++)                 /* insertion sort */
+        for (int j = k; j > 0 && a[j - 1] > a[j]; j--) {
+            float t = a[j]; a[j] = a[j - 1]; a[j - 1] = t;
+        }
+    return n % 2 ? a[n / 2] : 0.5 * (a[n / 2 - 1] + a[n / 2]);
+}
+
+void ggai_reading_step(const ggai_profile_t *p, ggai_rstate_t *s,
+                       long long epoch_ms, float i, float v, float pf,
+                       ggai_rdecision_t *d)
+{
+    memset(d, 0, sizeof *d);
+    int k = s->n % GGAI_R_RING;
+    s->t[k] = epoch_ms; s->i[k] = i; s->v[k] = v; s->pf[k] = pf;
+
+    /* 5-minute rolling mean of the current */
+    double sum = 0; int cnt = 0;
+    for (int j = 0; j < GGAI_R_RING && j <= s->n; j++) {
+        int idx = (s->n - j) % GGAI_R_RING;
+        if (s->t[idx] < epoch_ms - R_WIN_MS) break;
+        sum += s->i[idx]; cnt++;
+    }
+    double mean5 = sum / cnt;
+    s->mean5[k] = (float)mean5;
+
+    /* medians of the last 5 readings (newest first is fine for a median) */
+    float vb[R_MED_N], pb[R_MED_N];
+    int m = s->n + 1 < R_MED_N ? s->n + 1 : R_MED_N;
+    for (int j = 0; j < m; j++) {
+        int idx = (s->n - j) % GGAI_R_RING;
+        vb[j] = s->v[idx]; pb[j] = s->pf[idx];
+    }
+    double v_med = median_n(vb, m), pf_med = median_n(pb, m);
+
+    int h = (int)(((epoch_ms + 8LL * 3600000LL) / 3600000LL) % 24);
+    if (h < 0) h += 24;
+    double z_i = (mean5 - p->q995_i[h]) / p->sig_i[h];
+    if (z_i < 0) z_i = 0;
+    double z_v = fabs(v_med - p->med_v) / p->sig_v;
+    double z_pf = 0;
+    if (p->med_pf > 0 && i >= R_PF_MIN_I && pf_med > 0) {
+        z_pf = (p->med_pf - pf_med) / p->sig_pf;
+        if (z_pf < 0) z_pf = 0;
+    }
+    double sc = z_i;
+    const char *what = "current";
+    if (z_v > sc)  { sc = z_v;  what = "voltage"; }
+    if (z_pf > sc) { sc = z_pf; what = "power factor"; }
+
+    s->run = sc >= p->warn_k ? s->run + 1 : 0;
+    d->hour = h; d->score = sc; d->mean5 = mean5;
+    if (s->run >= R_HOLD_N) {
+        d->level = 1;
+        int rising = s->n >= R_RISE_N &&
+            mean5 > s->mean5[(s->n - R_RISE_N) % GGAI_R_RING] + 0.05;
+        if (i >= R_TRIP_FRAC * p->rated_a && rising) {
+            d->level = 2;
+            snprintf(d->reason, sizeof d->reason, "unusual %s, %.1fA rising",
+                     what, i);
+        } else {
+            snprintf(d->reason, sizeof d->reason, "unusual %s for %02d:00 (z %.0f)",
+                     what, h, sc);
+        }
+    } else {
+        snprintf(d->reason, sizeof d->reason, "normal for %02d:00", h);
+    }
+    s->n++;
+}

@@ -29,7 +29,7 @@ $(OUT)/ggmon: tools/ggmon.c include/gridguard.h | $(OUT)
 $(OUT)/ggload: tools/ggload.c | $(OUT)
 	$(CC) $(CFLAGS) -o $@ tools/ggload.c
 
-$(OUT)/ggai: tools/ggai.c tools/ggai_model.c tools/ggai_model.h include/gridguard.h | $(OUT)
+$(OUT)/ggai: tools/ggai.c tools/ggai_model.c tools/ggai_model.h tools/ggai_profile.h include/gridguard.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ tools/ggai.c tools/ggai_model.c -lm
 
 # Host unit tests for the AI model (no QNX needed).
@@ -39,6 +39,9 @@ test:
 	$(HOSTCC) -std=c11 -Wall -Wextra -O2 -o build/host/test_ggai_model \
 	    tests/test_ggai_model.c tools/ggai_model.c -lm
 	./build/host/test_ggai_model
+	$(HOSTCC) -std=c11 -Wall -Wextra -O2 -o build/host/test_ggai_profile \
+	    tests/test_ggai_profile.c tools/ggai_model.c -lm
+	./build/host/test_ggai_profile
 
 # Copy binaries to a running QNX target:  make deploy TARGET=root@192.168.x.x
 TARGET ?= qnxuser@localhost

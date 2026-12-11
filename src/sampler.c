@@ -100,6 +100,9 @@ static void protect_locked(double dt, uint64_t now_ns)
     gg.st.current_a = i;
     gg.st.voltage_v = v;
     gg.st.power_w   = i * v;
+    gg.st.power_factor     = gg.raw_pf;
+    gg.st.reading_seq      = gg.raw_seq;
+    gg.st.reading_epoch_ms = gg.raw_epoch_ms;
     gg.st.limits    = *L;
 
     if (gg.st.state == GG_STATE_TRIPPED)

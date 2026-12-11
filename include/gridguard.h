@@ -82,6 +82,11 @@ typedef struct {
     uint32_t ai_advice_count;  /* advices received                         */
     uint32_t ai_denied;        /* privileged requests refused with EPERM   */
     char     ai_reason[48];    /* advisor's short explanation              */
+
+    /* extra fields of the newest UDP reading (0 when not sent) */
+    float    power_factor;     /* PF from the meter (PZEM) if sent         */
+    uint32_t reading_seq;      /* increments on every UDP reading         */
+    int64_t  reading_epoch_ms; /* timestamp of the reading at its source   */
 } gg_status_t;
 
 /* Last GG_WAVE_LEN current samples, oldest first (1 sample per period). */

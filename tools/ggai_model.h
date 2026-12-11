@@ -62,4 +62,42 @@ void ggai_features(const float *x, int n, ggai_features_t *f);
 void ggai_step(ggai_model_t *m, const ggai_features_t *f, double rated_a,
                double dt, ggai_decision_t *d);
 
+/* ---------------------------------------------------------------------
+ * Profile mode (ggai --profile): a model of NORMAL behaviour learned
+ * offline from real GridGuard readings (tools/train_ggai.py), one reading
+ * about every 10 s with V, I and PF. Must match train_ggai.py exactly;
+ * tests/test_ggai_profile.c checks that against its test vectors.
+ */
+#define GGAI_R_RING 256            /* readings kept for the 5-min window */
+
+typedef struct {
+    float q995_i[24];              /* per hour (UTC+8): 99.5th pct of mean5 */
+    float sig_i[24];               /* per hour: robust spread of mean5   */
+    float med_v, sig_v;
+    float med_pf, sig_pf;          /* med_pf 0 = PF not used             */
+    float warn_k;
+    float rated_a;
+    const char *label;
+} ggai_profile_t;
+
+typedef struct {
+    long long t[GGAI_R_RING];      /* epoch ms                           */
+    float     i[GGAI_R_RING], v[GGAI_R_RING], pf[GGAI_R_RING];
+    float     mean5[GGAI_R_RING];
+    int       n;                   /* readings seen (ring index = n % RING) */
+    int       run;                 /* abnormal readings in a row         */
+} ggai_rstate_t;
+
+typedef struct {
+    int    level;                  /* 0 OK, 1 WARN, 2 REQUEST_TRIP       */
+    int    hour;
+    double score, mean5;
+    char   reason[48];
+} ggai_rdecision_t;
+
+void ggai_rstate_init(ggai_rstate_t *s);
+void ggai_reading_step(const ggai_profile_t *p, ggai_rstate_t *s,
+                       long long epoch_ms, float i, float v, float pf,
+                       ggai_rdecision_t *d);
+
 #endif

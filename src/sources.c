@@ -85,14 +85,27 @@ static void *udp_thread(void *arg)
             continue;
         buf[n] = '\0';
 
-        float v, i;
-        if (sscanf(buf, "%f,%f", &v, &i) != 2)
+        /* "V,I" (ESP32 node) or "V,I,PF,epoch_ms" (tools/replay_csv.py,
+         * which replays real readings exported from the GridGuard
+         * dashboard). Repeated packets of the same reading keep the
+         * stale-sensor watchdog fed; reading_seq only moves when the
+         * epoch changes, so the AI sees each reading once. */
+        float v, i, pf = 0;
+        long long epoch = 0;
+        int nf = sscanf(buf, "%f,%f,%f,%lld", &v, &i, &pf, &epoch);
+        if (nf < 2)
             continue;
 
         pthread_mutex_lock(&gg.lock);
         gg.raw_voltage_v = v;
         gg.raw_current_a = i;
         gg.raw_stamp_ns  = gg_now_ns();
+        if (nf >= 3)
+            gg.raw_pf = pf;
+        if (nf >= 4 && epoch != gg.raw_epoch_ms) {
+            gg.raw_epoch_ms = epoch;
+            gg.raw_seq++;
+        }
         pthread_mutex_unlock(&gg.lock);
     }
     return NULL;

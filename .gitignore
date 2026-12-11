@@ -2,3 +2,7 @@ build/
 *.o
 .DS_Store
 .claude/
+# full household recordings stay private (see tools/train_ggai.py)
+data/
+*.log
+__pycache__/
