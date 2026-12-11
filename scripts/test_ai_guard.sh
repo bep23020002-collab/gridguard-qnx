@@ -33,6 +33,12 @@ echo
 echo "== 1. the AI advisor tries forbidden things"
 ggai -U 521:521 --try-escalate
 check $? "every forbidden request refused"
+denied=$(slog2info -b gridguard | grep -c "DENIED: AI advisor")
+echo "   slog2 DENIED lines: $denied"
+slog2info -b gridguard | grep "DENIED: AI advisor" | tail -n 3
+[ "$denied" -ge 3 ]
+check $? "each refused request is logged to slog2 (DENIED)"
+echo "   unprivileged priority ceiling (procnto -P): $(pidin info 2>/dev/null | grep -i prio | head -n 1)"
 
 echo
 echo "== 2. baseline WITHOUT AI: motor jams (+4 A over 10 s)"

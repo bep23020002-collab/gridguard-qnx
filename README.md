@@ -361,8 +361,31 @@ affected. On real hardware such as a Raspberry Pi 5 or an x86 board,
 expect a much tighter tick. We report the VM numbers as measured instead of
 tuning them.
 
-**AI advisor and priority comparison on the VM:** TODO, to be filled in
-from `scripts/test_ai_guard.sh` and `scripts/compare_priority.sh`.
+**AI advisor on the VM** (`scripts/test_ai_guard.sh`, build with all CPUs
+available, AMD-V):
+
+| Check | Result |
+|---|---|
+| Jam (+4 A over 10 s), fixed I²t curve only | `THERMAL-OVERLOAD` after 13.15 s at 5.84 A |
+| Same jam with `ggai` | `AI-REQUESTED` after **7.35 s** at 4.60 A, **5.8 s earlier** |
+| `ggai --try-escalate`: SET_LIMITS 1000 A, RESET, write "trip 1000", setuid(0) | all `EPERM`; gridguardd counted 3 denials, trip limit unchanged (15 A) |
+| `ggai --try-escalate`: raise own priority to 63 | **allowed on the default image**, a real hole found by this test. QNX's unprivileged range is 1–63 unless `procnto -P` lowers it. Fix: boot with `procnto -P 20`. TODO: re-verify |
+| `ggai --hog 4` during `ggmon -b 200` | 200 / 200 alarms, avg 36.8 µs, max 299 µs |
+| `kill -9` the advisor | `AI advisor lost - protection continues on fixed curves only`; then 50 / 50 alarms, avg 32.8 µs, max 91 µs |
+
+**Same code, only the priorities differ** (`scripts/compare_priority.sh`,
+every CPU busy at priority 10, 200 forced short circuits each):
+
+| | sampler 50 / relay 60 (default) | sampler and relay at 10 ("flat") |
+|---|---|---|
+| alarms delivered | 200 / 200 | 200 / 200 |
+| detect → relay, avg | **50 µs** | **2,611 µs** (52× slower) |
+| detect → relay, max | **0.44 ms** | **10.0 ms** |
+| fault injected → relay, max | 4.1 ms | 16.0 ms |
+
+With flat priorities, the worst case reaches a full half-cycle of 50 Hz
+mains, and the same code becomes unpredictable. With QNX real-time
+priorities the bound holds under the same load.
 
 ## Proof it runs on QNX 8.0
 

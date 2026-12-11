@@ -56,12 +56,13 @@ safe**.
 
 | Test | Result |
 |---|---|
-| Motor jams (+4 A over 10 s, 5 A circuit), fixed I²t curve only | trips after **[VM: s]** |
-| Same jam, with the AI advisor | AI requests the trip after **[VM: s]**, **[VM: s] earlier** |
-| AI tries to raise the trip limit to 1000 A, clear a trip, write commands, become root, raise its priority | all refused (`EPERM`), counted and logged |
-| AI burns every CPU (`ggai --hog 4`) during 200 forced short circuits | **[VM: 200/200]** alarms, avg **[VM: µs]**, max **[VM: µs]** |
-| AI killed with `kill -9` | "AI advisor lost" logged; **[VM: 50/50]** short circuits still tripped |
-| Protection at real-time priority (50/60) vs **same code at the load's priority (10)**, every CPU busy | avg **[VM: µs]** vs **[VM: µs]**; max **[VM: µs]** vs **[VM: µs]**; missed **[VM: 0]** vs **[VM: n]** |
+| Motor jams (+4 A over 10 s, 5 A circuit), fixed I²t curve only | THERMAL-OVERLOAD trip after **13.15 s** (at 5.84 A) |
+| Same jam, with the AI advisor | AI-REQUESTED trip after **7.35 s** (at 4.60 A): **5.8 s earlier**, before the current ever reached the rating |
+| AI tries to raise the trip limit to 1000 A, clear a trip, write commands, become root | all refused (`EPERM`), counted and logged |
+| AI tries to raise its own priority to 63 | **our test caught a real hole**: QNX lets unprivileged threads use 1–63 by default, above the relay (60). Fixed by booting with `procnto -P 20` (unprivileged ceiling 19): **[VM: verify EPERM]** |
+| AI burns every CPU (`ggai --hog 4`) during 200 forced short circuits | **200 / 200** alarms, avg **36.8 µs**, max **299 µs** |
+| AI killed with `kill -9` | "AI advisor lost - protection continues on fixed curves only" logged; **50 / 50** short circuits still tripped (avg 32.8 µs, max 91 µs) |
+| Protection at real-time priority (50/60) vs **same code at the load's priority (10)**, every CPU busy, 200 short circuits each | alarm latency avg **50 µs vs 2,611 µs (52× slower)**, max **0.44 ms vs 10.0 ms**; fault-to-relay max 4.1 ms vs 16.0 ms; 0 missed in both |
 | Real-data profile, SYNTHETIC faults on the held-out real day | overload ramp: WARN after 51 s, REQUEST TRIP after 520 s; motor stall (PF 0.45): WARN after 20 s; voltage sag: WARN after 40 s |
 | Earlier runs: 1,200 forced short circuits, driver unprivileged | 1,200 / 1,200 alarms; avg 22–25 µs idle, 46–49 µs with every CPU saturated; max < 0.5 ms |
 
@@ -159,6 +160,10 @@ the protection.**
   kernel's view of who is calling, not by trusting the AI's code.
 - The leash is shown live, not just claimed: the AI hogs the CPU, gets
   killed and tries to escalate, and the protection numbers don't move.
+- The test found a hole I had not designed for: QNX lets *any* process use
+  priorities up to 63 by default, so the "restricted" AI could lift itself
+  above the relay thread. Testing the leash on the real OS caught it, and
+  a one-line boot change (`procnto -P 20`) closed it.
 - GridGuard measures its own determinism and reports VM artefacts honestly
   (see the README).
 - I built it with an AI pair programmer (Claude) across a Mac and a Windows

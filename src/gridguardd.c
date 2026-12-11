@@ -171,7 +171,10 @@ static int handle_command(char *cmd)
     }
     pthread_mutex_unlock(&gg.lock);
 
-    slog2f(gg_log, 0, SLOG2_INFO, "command '%s' -> %s",
+    /* Routine commands (benchmarks send thousands) are debug-level, so
+     * they cannot push security events out of the slog2 ring buffer. */
+    slog2f(gg_log, 0, rc == EOK ? SLOG2_DEBUG1 : SLOG2_WARNING,
+           "command '%s' -> %s",
            cmd, rc == EOK ? "ok" : "rejected");
     return rc;
 }
@@ -304,7 +307,7 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
         pthread_mutex_unlock(&gg.lock);
         if (slot < 0)
             return EAGAIN;
-        slog2f(gg_log, 0, SLOG2_INFO, "alarm subscriber rcvid %ld in slot %d",
+        slog2f(gg_log, 0, SLOG2_DEBUG1, "alarm subscriber rcvid %ld in slot %d",
                (long)ctp->rcvid, slot);
         break;
     }
@@ -414,7 +417,7 @@ static void log_init(void)
     cfg.num_buffers                   = 1;
     cfg.verbosity_level               = SLOG2_INFO;
     cfg.buffer_config[0].buffer_name  = "main";
-    cfg.buffer_config[0].num_pages    = 4;
+    cfg.buffer_config[0].num_pages    = 16;
     if (slog2_register(&cfg, &gg_log, 0) == -1)
         fprintf(stderr, "slog2_register failed (logging disabled)\n");
 }
