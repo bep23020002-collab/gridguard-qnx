@@ -4,6 +4,41 @@ Results are GridGuard's own pass/fail and deadline counts (QNX licence
 4.6(i): no timing of QNX itself). The tests are run on QNX 8.0.0 x86_64 in
 VirtualBox with the boot image from `scripts/mkimage.sh`.
 
+## Requirements traceability
+
+Each requirement is something GridGuard must do. "Verified by" is a test
+in this repository that prints PASS/FAIL or a countable result. Status is
+from the latest run on QNX 8.0 (VirtualBox, boot image).
+
+| ID | Requirement | Implemented in | Verified by | Status |
+|---|---|---|---|---|
+| R1 | Sample the current at 1 kHz from a kernel timer, not a sleep loop | `src/sampler.c` `sampler_thread()` (`timer_create` + `SIGEV_PULSE`, `MsgReceivePulse`) | `cat /dev/gridguard` sample count; `pidin` thread state | met |
+| R2 | Trip instantly when I > trip limit (short circuit) | `protect_locked()` | `ggmon -b 200` | 200/200 tripped |
+| R3 | Trip on sustained overload (inverse-time I²t) | `protect_locked()` | `test_ai_guard.sh` 2 | THERMAL-OVERLOAD |
+| R4 | Trip if the sensor goes silent for 0.5 s (fail-safe) | `protect_locked()` stale check | `tools/udp_sender.py` / `replay_csv.py` key `p` | SENSOR-STALE |
+| R5 | A trip latches until an authorised reset | `trip_locked()`, `GG_DCMD_RESET`, `io_write` "reset" | demo scripts | met |
+| R6 | Deliver trip alarms to subscribers without polling | `trip_locked()` → `MsgDeliverEvent()`; `tools/ggmon.c` `MsgRegisterEvent` | `ggmon -b` | 200/200 delivered |
+| R7 | Relay thread running ≤ 1 ms after detection under full CPU load | priorities 50/60; `_NTO_CHF_FIXED_PRIORITY` | `compare_priority.sh` (rtos) | 200/200 met |
+| R8 | Relay thread running ≤ 10 ms after the fault (half a 50 Hz cycle) | as R7 | `compare_priority.sh` | 200/200 met |
+| R9 | The driver runs without root after start-up | `drop_privileges()` (`-U 520:520`, `procmgr_ability` deny + lock) | `pidin -p gridguardd -f aUN`; slog2 self-test | uid 520, self-test EPERM |
+| R10 | The AI advisor may only WARN or REQUEST a trip | `io_devctl()` `GG_DCMD_ADVISE` | `test_ai_guard.sh` 3 | AI-REQUESTED trip |
+| R11 | The AI cannot change limits, reset or send commands | `client_is_ai()` (`iofunc_client_info_ext`), `deny_ai()` | `test_ai_guard.sh` 1 (`ggai --try-escalate`) | 3/3 EPERM, logged DENIED |
+| R12 | The AI cannot become root | `tools/ggai.c` `drop_privileges()` | `test_ai_guard.sh` 1 | EPERM |
+| R13 | The AI cannot outrank the protection threads | `image/options.gridguard` (`procnto -P 20`), ggai priority 8 | `test_ai_guard.sh` 1 (priority 63) | EPERM |
+| R14 | A CPU-hogging AI does not make GridGuard miss its deadline | priorities; ggai at 8 | `test_ai_guard.sh` 4 (`ggai --hog 4`) | 200/200 met |
+| R15 | If the AI dies, protection continues and the loss is logged | `io_close_ocb()` | `test_ai_guard.sh` 5 (`kill -9`) | logged; 50/50 met |
+| R16 | The AI flags a jamming motor before the fixed I²t curve (simulated jam) | `tools/ggai_model.c` `ggai_step()` | `test_ai_guard.sh` 2–3; `tests/test_ggai_model.c` | ~7 s earlier |
+| R17 | The AI does not trip on normal load, motor inrush or a steady new load below 90 % of rating | `ggai_step()` rules | `tests/test_ggai_model.c` (`make test`) | all pass |
+| R18 | The real-data profile does not cry wolf on held-out real data | `tools/train_ggai.py`, `tools/ggai_profile.h` | `docs/model_card.md` | 0 warnings on held-out day |
+| R19 | The C model on QNX gives the same decisions as the Python training | `ggai_reading_step()` | `tests/test_ggai_profile.c` (`make test`) | 0 mismatches / 8,201 |
+| R20 | Publish only GridGuard's own results (QNX licence 4.6(i)) | `ggmon` deadline counts; raw timings only with `-v` | review of README / DEVPOST / video | met |
+| R21 | Boot straight into protection | `image/post_start.custom` | boot console "Starting gridguardd", "Starting ggai" | met |
+
+**21 / 21 requirements verified.** R1–R15 on the QNX 8.0 VM, R16–R19 on the
+VM and/or with host unit tests, R20–R21 by inspection.
+
+## Claims and where to find them
+
 | # | Claim | Code | Test | What the test prints (latest run) |
 |---|---|---|---|---|
 | 1 | `/dev/gridguard` is a QNX resource manager usable with `cat`, `echo`, `devctl` | `src/gridguardd.c` `main()`, `io_read()`, `io_write()`, `io_devctl()` | `scripts/record_demo.sh` scene 1 | `cat /dev/gridguard` status text |
