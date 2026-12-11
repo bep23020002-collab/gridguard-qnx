@@ -87,21 +87,23 @@ int main(int argc, char **argv)
             return EXIT_FAILURE;
         }
     }
-    int fd = open(GG_DEVICE_PATH, O_RDONLY);
-    if (fd == -1) {
-        perror("ggpanel: open " GG_DEVICE_PATH);
-        return EXIT_FAILURE;
-    }
+    int fd = open(GG_DEVICE_PATH, O_RDONLY);   /* retried in the loop */
 
     uint32_t seen_trips = 0;
     char last_trip[64] = "none yet";
     printf("\033[2J");
     for (;;) {
         gg_status_t s;
-        if (devctl(fd, GG_DCMD_GET_STATUS, &s, sizeof s, NULL) != EOK) {
-            printf("\033[H\033[2Jggpanel: /dev/gridguard not answering\n");
+        if (fd < 0 || devctl(fd, GG_DCMD_GET_STATUS, &s, sizeof s, NULL) != EOK) {
+            /* the driver was restarted: reconnect */
+            if (fd >= 0)
+                close(fd);
+            fd = open(GG_DEVICE_PATH, O_RDONLY);
+            printf("\033[H\033[2J GRIDGUARD  waiting for /dev/gridguard ...\n");
             fflush(stdout);
-            sleep(1);
+            struct timespec w = { 0, 300000000 };
+            nanosleep(&w, NULL);
+            seen_trips = 0;
             continue;
         }
         if (s.trip_count != seen_trips && s.state == GG_STATE_TRIPPED) {
