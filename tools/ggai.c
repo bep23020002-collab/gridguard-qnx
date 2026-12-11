@@ -212,6 +212,7 @@ static int profile_loop(void)
         }
         last_level = d.level;
     }
+    return 0; /* not reached */
 }
 
 static void advise(const ggai_decision_t *d)
