@@ -62,6 +62,7 @@ safe**.
 | AI burns every CPU (`ggai --hog 4`) during 200 forced short circuits | **[VM: 200/200]** alarms, avg **[VM: µs]**, max **[VM: µs]** |
 | AI killed with `kill -9` | "AI advisor lost" logged; **[VM: 50/50]** short circuits still tripped |
 | Protection at real-time priority (50/60) vs **same code at the load's priority (10)**, every CPU busy | avg **[VM: µs]** vs **[VM: µs]**; max **[VM: µs]** vs **[VM: µs]**; missed **[VM: 0]** vs **[VM: n]** |
+| Real-data profile, SYNTHETIC faults on the held-out real day | overload ramp: WARN after 51 s, REQUEST TRIP after 520 s; motor stall (PF 0.45): WARN after 20 s; voltage sag: WARN after 40 s |
 | Earlier runs: 1,200 forced short circuits, driver unprivileged | 1,200 / 1,200 alarms; avg 22–25 µs idle, 46–49 µs with every CPU saturated; max < 0.5 ms |
 
 The AI model is unit-tested on the host (`make test`). It never warns on
@@ -71,12 +72,14 @@ simulated jam.
 
 ## The data, honestly
 
-- **Real:** **[VM: N] days** of readings from my own GridGuard board,
-  measuring **one 13 A socket** at home (**[VM: rows]** readings, one about
-  every 10 s: voltage, current, power factor). The model's rating is 13 A,
-  the rating of a Malaysian BS 1363 socket. They are exported from the GridGuard dashboard and used to train
-  `ggai --profile` (`tools/train_ggai.py`). The last day is held out for
-  testing: **[VM: x.xx] warnings/day** on it (see `docs/model_card.md`).
+- **Real:** 209,738 readings from my own GridGuard board, measuring
+  **one 13 A socket** at home, recorded between July and October 2026 (92
+  calendar days, about 20 days of actual readings because of gaps; one
+  reading about every 10 s: voltage, current, power factor). The model's
+  rating is 13 A, the rating of a Malaysian BS 1363 socket. They are used to
+  train `ggai --profile` (`tools/train_ggai.py`). The last day is held out
+  for testing: **0.83 warnings/day on the training data and 0 on the
+  held-out day** (see `docs/model_card.md`).
 - **Synthetic, and labelled as such:** every fault. The recordings contain
   no known faults, so overloads, motor stalls and short circuits are
   injected by the scripts, and the screen and logs say "SYNTHETIC". The
