@@ -74,15 +74,15 @@ a 50 Hz cycle).
 | Test | Result |
 |---|---|
 | 1,200 forced short circuits, driver unprivileged, idle and with every CPU busy | **1,200 / 1,200** alarms delivered, 1 ms deadline met every time |
-| Simulated motor jam (+4 A over 10 s, 5 A circuit), fixed I²t curve only | trips after **13 s** |
-| Same jam, with the AI advisor | AI-requested trip after **5.6–7.4 s**, about **6–7 s earlier** |
+| Simulated motor jam (+4 A over 10 s, 5 A circuit), fixed I²t curve only | trips after **13.0–13.3 s** |
+| Same jam, with the AI advisor (fast model) | AI-requested trip after **5.5–7.4 s**, about **6–8 s earlier** (five runs) |
 | AI tries to raise the trip limit to 1000 A, clear a trip, write commands, become root, raise its priority to 63 | **all refused** (`EPERM`), counted and logged |
 | AI burns every CPU (`ggai --hog 4`), 200 forced short circuits | **200 / 200** alarms, 1 ms deadline met **200 / 200** |
 | AI killed with `kill -9` | "AI advisor lost" logged; **50 / 50** short circuits still tripped within the deadline |
-| Same code with the protection at the load's priority (10) instead of 50/60, every CPU busy | 1 ms deadline met **[REC] / 200** instead of 200 / 200 |
+| Same code with the protection at the load's priority (10) instead of 50/60, every CPU busy | 1 ms deadline met only **35 / 200** times (10 ms deadline: 195 / 200), instead of 200 / 200 for both |
 | One real day from my board replayed into QNX at 60×, SYNTHETIC overload on top | real data judged normal; the AI asked for the trip at 11.8 A, before the 13 A rating; a SYNTHETIC short tripped at once |
 
-The tests are scripts in the repository (`scripts/test_ai_guard.sh`: 9 / 9
+The tests are scripts in the repository (`scripts/test_ai_guard.sh`: 10 / 10
 PASS; `scripts/compare_priority.sh`) and print PASS/FAIL, so anyone with
 the free QNX licence can reproduce them.
 

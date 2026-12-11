@@ -65,7 +65,7 @@ on the end card and in the YouTube description. Results are said as
 | 1:25–1:40 | A, scene 4: try-escalate, five lines of "Operation not permitted" | "What if the AI is wrong, or hacked? It tries to raise the trip limit, clear a trip, become root, raise its priority. QNX refuses every request, and each one is logged." |
 | 1:40–1:55 | A, scene 5: hog, "deadline 1 ... 200 of 200 met" | "Now the AI goes rogue and burns every CPU core. Two hundred short circuits: GridGuard meets its one-millisecond deadline every single time." |
 | 1:55–2:08 | A, scene 6: kill -9, "AI advisor lost", 50 of 50 | "And if the AI crashes, the kernel closes its connection, the driver logs it, and protection carries on." |
-| 2:08–2:25 | A, scene 7: compare summary, rtos vs flat | "Why a real-time OS? Same code, same machine. Only the priorities change, and with flat priorities GridGuard misses its deadline [REC] times out of two hundred. With QNX priorities, zero." |
+| 2:08–2:25 | A, scene 7: compare summary, rtos vs flat | "Why a real-time OS? Same code, same machine. Only the priorities change, and with flat priorities GridGuard meets its one-millisecond deadline only thirty-five times out of two hundred. With QNX priorities, every time." |
 | 2:25–2:40 | B: [REAL] replay, then [REAL + SYNTHETIC overload] → REQUEST-TRIP → trip | "This is a real day from my board, replayed into QNX. The AI calls it normal. Add a synthetic overload, and it asks for the trip before the socket's rating is reached." |
 | 2:40–2:50 | QNX technology slide, then end card | "Resource manager, message passing, real-time priorities, security policy and boot customization, all mapped to the code on GitHub. Thanks for watching." |
 

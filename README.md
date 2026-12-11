@@ -351,8 +351,8 @@ shows one `TRIP SHORT-CIRCUIT ... 1 client(s) notified` per trip.
 
 | Check | Result |
 |---|---|
-| Jam (+4 A over 10 s, simulated motor), fixed I²t curve only | `THERMAL-OVERLOAD` after 13.0–13.2 s |
-| Same jam with `ggai` | `AI-REQUESTED` after **5.6–7.4 s** at about 4.6 A, **6–7 s earlier** (three runs) |
+| Jam (+4 A over 10 s, simulated motor), fixed I²t curve only | `THERMAL-OVERLOAD` after 13.0–13.3 s |
+| Same jam with `ggai` | `AI-REQUESTED` after **5.5–7.4 s** at about 4.6 A, **6–8 s earlier** (five runs) |
 | `ggai --try-escalate`: SET_LIMITS 1000 A, RESET, write "trip 1000", setuid(0), priority 63 | all `EPERM`; denials counted and logged to `slog2` as `DENIED`; trip limit unchanged (15 A) |
 | `ggai --hog 4` during `ggmon -b 200` | 200 / 200 alarms, deadline 1 met 200 / 200 |
 | `kill -9` the advisor | `AI advisor lost - protection continues on fixed curves only`; then 50 / 50 alarms, deadline 1 met 50 / 50 |
@@ -365,7 +365,7 @@ That let the AI advisor raise itself to 63, above the relay (60). The boot
 image now passes `-P 20` to `procnto` ([`image/options.gridguard`](image/options.gridguard)),
 so unprivileged processes stay at 19 or below. The sampler keeps its 50
 through a `_NTO_CHF_FIXED_PRIORITY` channel. With that change, **9 / 9**
-checks pass.
+checks pass (10 / 10 with the deadline check added since).
 
 **Same code, only the priorities differ** (`scripts/compare_priority.sh`,
 every CPU busy at priority 10, 200 forced short circuits each):
@@ -373,8 +373,8 @@ every CPU busy at priority 10, 200 forced short circuits each):
 | | sampler 50 / relay 60 (default) | sampler and relay at 10 ("flat") |
 |---|---|---|
 | alarms delivered | 200 / 200 | 200 / 200 |
-| deadline 1 (relay ≤ 1 ms after detection) | **200 / 200 met** | **[REC] / 200 met** |
-| deadline 2 (relay ≤ 10 ms after the fault) | **200 / 200 met** | **[REC] / 200 met** |
+| deadline 1 (relay ≤ 1 ms after detection) | **200 / 200 met** | **35 / 200 met** (165 late) |
+| deadline 2 (relay ≤ 10 ms after the fault) | **200 / 200 met** | **195 / 200 met** (5 late) |
 
 With flat priorities the same code can no longer promise its deadlines.
 With the right QNX priorities it meets them under the same load.
