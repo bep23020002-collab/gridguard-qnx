@@ -6,7 +6,8 @@ curve, and QNX makes sure the AI can only make it stop sooner, never later.
 
 When a hospital delivery robot's wheel jams on a door threshold, its motor
 current creeps up. GridGuard's fixed thermal curve cuts the power after
-about 13 s; its on-device AI advisor asks for the trip after about 6 s. On
+about 13 s; its on-device AI advisor asks for the trip after about 6 s,
+while the current is still below the rating. On
 QNX 8.0 the AI can only add caution: every attempt to raise a limit, clear
 a trip or raise its own priority is refused, and GridGuard met its own
 relay deadline in 200 of 200 forced short circuits while the AI burned
@@ -45,9 +46,10 @@ advisor that **can make the breaker more careful but never less safe**.
   - a **fast model** that learns this load's normal 1 kHz current in its
     first 5 s and spots a motor that is starting to jam (current abnormal for
     this load and still rising). The jam tests use the built-in simulator;
-  - a **slow profile model** trained offline on **three months of real
-    readings from my own GridGuard board** (209,738 readings, one every
-    10 s), which flags a reading that is unusual for that time of day.
+  - a **slow profile model** trained offline on **209,738 real readings
+    from my own GridGuard board** (recorded July–October 2026, about 20 days
+    of actual data, one reading every 10 s), which flags a reading that is
+    unusual for that time of day.
 
   Either way, it can only send **WARN** or **REQUEST TRIP**.
 - **QNX keeps the AI on a leash:**
@@ -62,11 +64,12 @@ advisor that **can make the breaker more careful but never less safe**.
 - It boots straight into protection from a customised QNX image, and the
   driver itself runs unprivileged.
 
-## Built during the submission period (9–15 Dec 2026)
+## Built during the submission period (2 Nov–15 Dec 2026)
 
 GridGuard existed before the hackathon as ESP32 firmware (INA219/PZEM
 current sensing) and a web dashboard; neither is part of this repository.
-**Everything in the repository was written during the hackathon:** the QNX
+**Everything in the repository was written during the submission period,
+in practice between 9 and 15 Dec:** the QNX
 resource manager and sampler, the advise-only privilege model, the AI
 advisor and its training pipeline (trained on data recorded earlier by the
 ESP32 board), the boot image, the replay tool, all tests and the codelab.
@@ -81,12 +84,12 @@ a 50 Hz cycle).
 
 | Test | Result |
 |---|---|
-| 1,200 forced short circuits, driver unprivileged, idle and with every CPU busy | **1,200 / 1,200** alarms delivered, 1 ms deadline met every time |
+| Earlier runs: 1,200 forced short circuits (three runs, one with the driver unprivileged), idle and with every CPU busy | **1,200 / 1,200** alarms delivered; slowest relay wake-up inside the 1 ms deadline in every run |
 | Simulated motor jam (+4 A over 10 s, 5 A circuit), fixed I²t curve only | trips after **13.0–13.3 s** |
-| Same jam, with the AI advisor (fast model) | AI-requested trip after **5.5–7.4 s**, about **6–8 s earlier** (five runs) |
+| Same jam, with the AI advisor (fast model) | AI-requested trip after **5.5–7.4 s**, **about 7 s earlier** (5.8–7.7 s over five runs) |
 | AI tries to raise the trip limit to 1000 A, clear a trip, write commands, become root, raise its priority to 63 | **all refused** (`EPERM`), counted and logged |
 | AI burns every CPU (`ggai --hog 4`), 200 forced short circuits | **200 / 200** alarms, 1 ms deadline met **200 / 200** |
-| AI killed with `kill -9` | "AI advisor lost" logged; **50 / 50** short circuits still tripped within the deadline |
+| AI killed with `kill -9` | "AI advisor lost" logged; **50 / 50** short circuits still tripped, 1 ms deadline met 50 / 50 |
 | Same code with the protection at the load's priority (10) instead of 50/60, every CPU busy | 1 ms deadline met only **35 / 200** times (10 ms deadline: 195 / 200), instead of 200 / 200 for both |
 | One real day from my board replayed into QNX at 60×, SYNTHETIC overload on top | real data judged normal; the AI asked for the trip at 11.8 A, before the 13 A rating; a SYNTHETIC short tripped at once |
 
@@ -136,7 +139,7 @@ channel to keep its 50.
 - **Microkernel isolation:** the AI, the UI and the protection are separate
   processes that talk only through kernel messages. Killing the AI is a
   logged event, not an outage.
-- **Security policy in the OS, not in the AI:** who may do what is decided
+- **Access control in the OS, not in the AI:** who may do what is decided
   by the kernel's view of the caller and by locked abilities, not by
   trusting the AI's code.
 
@@ -163,7 +166,7 @@ prints: see [`docs/EVIDENCE.md`](https://github.com/bep23020002-collab/gridguard
   (robust z-scores against a learned envelope, plus a trend); they are not
   neural networks. A C/Python parity test shows 0 mismatches on 8,201
   vectors.
-- **Security policy:** `procmgr_ability()` deny + lock in the driver (uid
+- **Least privilege:** `procmgr_ability()` deny + lock in the driver (uid
   520) and the AI (uid 521), each with a self-test.
 - **Boot customization:** `mkqnximage` snippets install and start
   everything, and `image/options.gridguard` sets `procnto -P 20`.
@@ -198,6 +201,14 @@ current itself, so it still protects when the controller and the AI are
 both wrong. It is the layer underneath a command-checking safety monitor,
 not a replacement for one.
 
+In machine-safety terms, a GridGuard trip is a removal of power, like a
+stop category 0 in IEC 60204-1, and the AI advisor sits outside the safety
+function: it can only request that stop, never prevent it. A certified
+product would still need a hardware-rated breaker or contactor and an
+assessment against standards such as ISO 13849 (for an AMR, also
+ISO 3691-4). GridGuard does not claim any certification; its design keeps
+the part that would need certifying small and fixed.
+
 ## Potential impact
 
 Motor and power protection in robots, AMRs, medical carts and pumps, and
@@ -211,8 +222,8 @@ and can change.
 
 ## Innovation & AI creativity
 
-- The AI learns on the device (the fast model) and from my own three months
-  of recordings (the profile model), but it gets **one-way authority**: it can only make the breaker trip
+- The AI learns on the device (the fast model) and from 209,738 of my own
+  real readings (the profile model), but it gets **one-way authority**: it can only make the breaker trip
   earlier. The kernel's view of who is calling enforces that, so nothing
   depends on trusting the AI's code.
 - The leash is tested live, not just claimed: the AI hogs the CPU, gets

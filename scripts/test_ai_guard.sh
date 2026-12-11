@@ -92,6 +92,8 @@ grep "ai advisor" /dev/gridguard
 ggmon -b 50 | tee $T/afterkill.txt
 grep -q "alarms received: 50 of 50" $T/afterkill.txt
 check $? "protection still trips on every short circuit"
+grep -q "deadline 1 .*: 50 of 50 met" $T/afterkill.txt
+check $? "1 ms relay deadline met 50/50 after the AI was killed"
 
 echo
 echo "== denied requests logged by gridguardd"

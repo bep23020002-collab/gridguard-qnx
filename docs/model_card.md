@@ -40,7 +40,7 @@ starting at its midpoint. They are not real events.
 | voltage sag: -30 V for 2 min | 40 s after it starts | not flagged |
 
 The fixed protection curves in `gridguardd` run independently of this model
-and handle fast faults (short circuits) in under 0.5 ms. The model only
+and handle fast faults (short circuits) on every 1 ms sample. The model only
 adds early warnings for slow, subtle problems at the 10-second resolution of
 the recordings, and the system's outputs are never used as ground truth.
 

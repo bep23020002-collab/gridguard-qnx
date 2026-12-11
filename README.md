@@ -1,6 +1,6 @@
 # GridGuard for QNX: AI-assisted power protection that QNX keeps on a leash
 
-![GridGuard: 1,200/1,200 short circuits met the 1 ms relay deadline; the AI trips a jamming motor about 6 s earlier; 5/5 AI escalation attempts refused](docs/gallery/01-cover.png)
+![GridGuard: 200/200 relay deadlines met while the AI hogs every CPU; the AI trips a jamming motor about 7 s earlier; 5/5 AI escalation attempts refused](docs/gallery/01-cover.png)
 
 **Problem.** When a robot joint, a mobile robot's drive or a medical
 cart's motor starts to jam, the current creeps up and the power must be
@@ -28,14 +28,15 @@ may only **WARN** or **REQUEST a trip**, never raise a limit or clear a
 fault, and its crash or CPU hogging doesn't make the protection miss its
 deadlines (see [AI on a leash](#ai-on-a-leash)).
 
-**Result on QNX 8.0:** in every run, GridGuard met its own deadline of
-having the relay thread running **within 1 ms of detecting a fault**: 1,200
-of 1,200 forced short circuits, and also while the AI was hogging every CPU
-and after it was killed. With the protection lowered to the background
-load's priority, the same code misses that deadline (see [Results](#results)).
+**Result on QNX 8.0:** with the driver unprivileged and every CPU busy,
+GridGuard met its own deadline of having the relay thread running **within
+1 ms of detecting a fault** in **200 of 200** forced short circuits, also
+while the AI was hogging every CPU, and in 50 of 50 after the AI was killed.
+With the protection lowered to the background load's priority, the same code
+met it only 35 times in 200 (see [Results](#results)).
 
-**Built during the hackathon (9–15 Dec 2026):** everything in this
-repository. Before the hackathon GridGuard was ESP32 firmware and a web
+**Built during the submission period (2 Nov–15 Dec 2026; in practice all of
+it between 9 and 15 Dec):** everything in this repository. Before the hackathon GridGuard was ESP32 firmware and a web
 dashboard (not included); the QNX driver, the AI advisor, the privilege
 model, the boot image, the training pipeline and all tests are new.
 
@@ -63,9 +64,8 @@ model, the boot image, the training pipeline and all tests are new.
   thread, which runs at the priority it asked for in its `sigevent`.
 * The driver is an ordinary process (microkernel). A bug in it cannot
   corrupt the kernel, and a crashed dashboard cannot stop the protection.
-* `ggmon -b` measures detection to relay, and `ggload` saturates every CPU
-  while it runs. With full load the average roughly doubles, but the worst
-  case stays bounded (see [Results](#results)).
+* `ggmon -b` checks GridGuard's own deadlines (met / missed) while
+  `ggload` saturates every CPU (see [Results](#results)).
 
 ## AI on a leash
 
@@ -150,8 +150,12 @@ and `kill -9` is logged while protection continues.
 * **Three data sources:** the built-in simulator, UDP from the original
   ESP32 + INA219 node, or `tools/udp_sender.py` on any PC (Windows, Linux,
   macOS) to replay overload, short-circuit and sensor-loss scenarios.
-* **Tools:** `ggmon` (live monitor, relay controller, latency benchmark),
-  `ggload` (CPU stress), `scripts/demo.sh` and `scripts/record_demo.sh` (the whole demo in one script).
+* **A breaker panel:** `ggpanel` shows the relay (closed / open), current
+  and thermal-budget bars, the AI's status and what it says, how many of its
+  privileged requests were refused, and the last trip. It only reads
+  `/dev/gridguard` and needs no privileges.
+* **Tools:** `ggmon` (live monitor, relay controller, deadline benchmark),
+  `ggload` (CPU stress), `scripts/demo.sh` and `scripts/record_demo.sh`.
 
 ## QNX-specific technology used (where to look)
 
@@ -165,7 +169,7 @@ and `kill -9` is logged while protection continues.
 | Client-side **registered events** (`SIGEV_PULSE_INIT`, `MsgRegisterEvent`) | [`tools/ggmon.c`](tools/ggmon.c) `main()` |
 | **Real-time services:** `SCHED_FIFO` priorities, priority-inheritance mutex, `TimerTimeout()` | [`src/sampler.c`](src/sampler.c) `gg_sampler_start()`, [`src/gridguardd.c`](src/gridguardd.c) `main()`, [`tools/ggmon.c`](tools/ggmon.c) |
 | `ClockCycles()` + `SYSPAGE_ENTRY(qtime)` to check GridGuard's own deadlines (met / missed) | [`src/sampler.c`](src/sampler.c), [`tools/ggmon.c`](tools/ggmon.c) |
-| **Security policy:** `procmgr_ability()` deny + lock of every ability, switch to an unprivileged uid | [`src/gridguardd.c`](src/gridguardd.c) `drop_privileges()` |
+| **Least privilege:** `procmgr_ability()` deny + lock of every ability, switch to an unprivileged uid | [`src/gridguardd.c`](src/gridguardd.c) `drop_privileges()` |
 | **Startup / boot customization:** `mkqnximage` snippets put the binaries in `/system/bin`, start the driver and the AI at boot, and boot `procnto -P 20` (unprivileged priorities ≤ 19) | [`image/system_files.custom`](image/system_files.custom), [`image/post_start.custom`](image/post_start.custom), [`image/options.gridguard`](image/options.gridguard), [`scripts/mkimage.sh`](scripts/mkimage.sh) |
 | **Fixed-priority channel** (`_NTO_CHF_FIXED_PRIORITY`): the sampler keeps priority 50 after the driver drops root, instead of inheriting a clamped pulse priority | [`src/sampler.c`](src/sampler.c) `sampler_thread()` |
 | **Per-client security check:** `iofunc_client_info_ext()` gets the caller's uid from the kernel; the AI is advise-only | [`src/gridguardd.c`](src/gridguardd.c) `client_is_ai()`, `deny_ai()`, `io_devctl()` |
@@ -224,6 +228,7 @@ src/sampler.c              1 kHz real-time protection thread, trip + alarm
 src/sources.c              data sources: built-in simulator, UDP (ESP32)
 tools/ggmon.c              live monitor, relay controller, latency benchmark
 tools/ggload.c             CPU hog to stress the scheduler
+tools/ggpanel.c            full-screen breaker panel (read-only)
 tools/ggai.c               AI advisor (advise-only, priority 8, uid 521)
 tools/ggai_model.[ch]      its small on-device model (portable C)
 tests/test_ggai_model.c    host unit tests for the model (make test)
@@ -342,9 +347,10 @@ VirtualBox 7.2 (AMD-V, 2 vCPU, 1 GB RAM), built with zero warnings.
 > `ggmon -b` counts met and missed deadlines. Raw timings are only printed
 > with `-v`, for development.
 
-**Short circuits, driver unprivileged** (earlier runs, 1,200 forced short
-circuits): **1,200 / 1,200** alarms delivered, deadline 1 met in every run,
-idle and with every CPU saturated by `ggload`. `slog2info -b gridguard`
+**Short circuits** (earlier runs, before deadline counting was built in:
+1,200 forced short circuits over three runs, two with the driver as root
+and one unprivileged): **1,200 / 1,200** alarms delivered, and the slowest
+relay wake-up in every run was inside the 1 ms deadline. `slog2info -b gridguard`
 shows one `TRIP SHORT-CIRCUIT ... 1 client(s) notified` per trip.
 
 **AI advisor on the VM** (`scripts/test_ai_guard.sh`):
@@ -352,7 +358,7 @@ shows one `TRIP SHORT-CIRCUIT ... 1 client(s) notified` per trip.
 | Check | Result |
 |---|---|
 | Jam (+4 A over 10 s, simulated motor), fixed I²t curve only | `THERMAL-OVERLOAD` after 13.0–13.3 s |
-| Same jam with `ggai` | `AI-REQUESTED` after **5.5–7.4 s** at about 4.6 A, **6–8 s earlier** (five runs) |
+| Same jam with `ggai` | `AI-REQUESTED` after **5.5–7.4 s** at about 4.6 A, **about 7 s earlier** (5.8–7.7 s over five runs) |
 | `ggai --try-escalate`: SET_LIMITS 1000 A, RESET, write "trip 1000", setuid(0), priority 63 | all `EPERM`; denials counted and logged to `slog2` as `DENIED`; trip limit unchanged (15 A) |
 | `ggai --hog 4` during `ggmon -b 200` | 200 / 200 alarms, deadline 1 met 200 / 200 |
 | `kill -9` the advisor | `AI advisor lost - protection continues on fixed curves only`; then 50 / 50 alarms, deadline 1 met 50 / 50 |
@@ -403,6 +409,8 @@ are on the to-do list.
 ## Proof it runs on QNX 8.0
 
 ![QNX 8.0 VM booted](docs/img/01-qnx-boot.png)
+
+(The date in `uname` and on the boot console, 2026/10/30, is the build date of the QNX 8.0 kernel itself, not when this was run.)
 
 
 Demo video: TODO (YouTube link).
