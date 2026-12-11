@@ -61,7 +61,7 @@ simulator.
 | 1:55–2:10 | `kill -9` the AI; `slog2info` line "AI advisor lost"; `ggmon -b 50` → 50 of 50 | "And if the AI crashes? The QNX kernel closes its connection, the driver logs it, and protection carries on with the fixed curves. Fifty out of fifty." |
 | 2:10–2:30 | `compare_priority.sh` summary: rtos vs flat | "Why does this need a real-time OS? Same code, same machine. I only lower the protection to the same priority as the background load. The average goes from about sixty microseconds to two and a half milliseconds, about forty times slower, and the worst case approaches ten milliseconds. On QNX, with the right priorities, the bound holds even with every core busy." |
 | 2:30–2:45 | README "QNX-specific technology used" table, then the tutorial page | "Under the hood: a resource manager, kernel pulses and message passing, real-time priorities, per-client security checks, locked-down abilities and boot customization. Every one is mapped to its source file, and there's a codelab for writing your first QNX driver." |
-| 2:45–2:50 | GitHub repo page | "GridGuard. Protection you can trust, with AI that can only help. Code's on GitHub, MIT licensed. Thanks for watching." |
+| 2:45–2:50 | GitHub repo page, with a small closing caption: "Narration: AI text-to-speech. All footage recorded on QNX 8.0 and the author's GridGuard board." | "GridGuard. Protection you can trust, with AI that can only help. Code's on GitHub, MIT licensed. Thanks for watching." |
 
 ## Commands, in recording order
 

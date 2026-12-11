@@ -194,6 +194,10 @@ the protection.**
 - Train the advisor on real motor-jam recordings from the ESP32 node.
 - Feed the existing GridGuard web dashboard from `/dev/gridguard`.
 
+## About the video
+The narration is AI-generated (text-to-speech). Everything on screen is
+real: recorded on the QNX 8.0 VM and my own GridGuard board.
+
 ## Built with
 qnx, qnx-neutrino, c, resource-manager, message-passing, real-time,
 embedded, machine-learning, virtualbox, esp32, python
@@ -205,6 +209,9 @@ embedded, machine-learning, virtualbox, esp32, python
 - [ ] Category: **Robotics & Medical**
 - [ ] Repository URL: https://github.com/bep23020002-collab/gridguard-qnx
       (public; MIT license visible in the About section)
+- [ ] The narration is AI text-to-speech (ElevenLabs). The rules (read
+      2026-12-10) do not require the entrant's own voice; say so in the
+      video's closing caption, the YouTube description and the line below.
 - [ ] YouTube video, set to **Public** (the rules require it to be publicly
       visible; Unlisted or Private is not enough), under 3:00
 - [ ] Text description: everything above this checklist, with every
