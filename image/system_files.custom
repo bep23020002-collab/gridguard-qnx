@@ -4,3 +4,4 @@
 [uid=0 gid=0 perms=755] bin/ggmon=local/gridguard/ggmon
 [uid=0 gid=0 perms=755] bin/ggload=local/gridguard/ggload
 [uid=0 gid=0 perms=755] bin/ggai=local/gridguard/ggai
+[uid=0 gid=0 perms=755] bin/ggpanel=local/gridguard/ggpanel
