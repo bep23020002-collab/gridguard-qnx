@@ -34,11 +34,24 @@ simulator.
 - Record the voice afterwards in Clipchamp (free with Windows) over the
   screen recording. Cut every wait longer than about 1 s.
 
+## Real hardware clip (film this on your phone)
+
+- 5–8 seconds, landscape, 1080p, phone held still or propped up, good
+  light, no music.
+- Show the GridGuard board plugged into the 13 A socket. Switch an
+  appliance on (kettle, fan) so the OLED voltage, current and PF readings
+  visibly change. End on a close-up of the OLED.
+- Keep it private: no faces, no address, no letters or documents, nothing
+  that identifies the house.
+- Optional line to add to the 0:00 narration: "This board has been
+  measuring one socket in my home since July. That's the data the AI
+  learned from."
+
 ## Shot list and voice-over
 
 | Time | On screen | Voice-over (read at a calm pace, about 140 words per minute) |
 |---|---|---|
-| 0:00–0:15 | Title card: "GridGuard: AI-assisted power protection that QNX keeps on a leash". Photo of the ESP32 GridGuard board | "In Malaysia, about sixty percent of house fires are blamed on electrical problems. More and more of the decision to cut the power now runs in software, and now those devices are getting AI. GridGuard asks: how do you add AI to a safety function without making it less safe?" |
+| 0:00–0:15 | Title card: "GridGuard: AI-assisted power protection that QNX keeps on a leash", then the **real board clip** (5–8 s): the GridGuard board on the 13 A socket, an appliance switched on, the OLED readings changing | "In Malaysia, about sixty percent of house fires are blamed on electrical problems. More and more of the decision to cut the power now runs in software, and now those devices are getting AI. GridGuard asks: how do you add AI to a safety function without making it less safe?" |
 | 0:15–0:35 | README architecture diagram, zoom on `ggai` beside `gridguardd` | "GridGuard is a power-protection driver for QNX 8.0. A real-time thread samples the current a thousand times a second and trips on fixed curves. Next to it runs an AI advisor that learns what this circuit normally looks like. The rule is simple: the AI can make the breaker more careful, but never less safe." |
 | 0:35–0:45 | VM console booting; pause on "Starting gridguardd" and "Starting ggai" | "This is QNX 8.0 booting. The protection and the AI both start at boot, each as its own unprivileged user." |
 | 0:45–1:20 | Right: `echo "ramp 4 10000" > /dev/gridguard` then `ggmon -W 30`. Left: `ggai` output going LEARNING → ok → WARN → REQUEST-TRIP. Then show the no-AI run result next to it | "Now a motor starts to jam: the current creeps up by four amps over ten seconds. The AI notices the rise is abnormal for this load, warns, and asks for a trip after ___ seconds. Without the AI, the fixed thermal curve trips after ___ seconds. That's ___ seconds earlier, and the cable never gets that hot." |
