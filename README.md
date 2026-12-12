@@ -135,7 +135,7 @@ the simulator's load against the driver's own I²t rule:
 | Scenario | AI | Fixed curves |
 |---|---|---|
 | 10 min normal load | no warning (max score 1.5) | no trip |
-| motor jams, +4 A over 10 s | warns at 4.2 s, **requests trip at 5.8 s** | I²t trip at 13.4 s (**7.6 s later**) |
+| motor jams, +4 A over 10 s | warns at 4.2 s, **requests trip at 5.8 s** | I²t trip at 13.4 s (**7.6 s later**; host unit test, not the QNX runs) |
 | slow jam, +4 A over 30 s | requests trip at 16.1 s | I²t at 30.8 s |
 | appliance switches on (→ 3.5 A or 4.0 A, steady) | warning only | no trip |
 | sudden jump to 4.7 A (94 % of rating) | requests trip (jam signature, by design) | no trip |
@@ -391,7 +391,7 @@ shows one `TRIP SHORT-CIRCUIT ... 1 client(s) notified` per trip.
 | Check | Result |
 |---|---|
 | Jam (+4 A over 10 s, simulated motor), fixed I²t curve only | `THERMAL-OVERLOAD` after 13.0–13.5 s |
-| Same jam with `ggai` | `AI-REQUESTED` after **5.5–7.4 s** at about 4.6 A, **about 7 s earlier** (5.8–7.7 s over seven runs) |
+| Same jam with `ggai` | `AI-REQUESTED` after **5.5–7.4 s** at about 4.5–4.7 A (seven runs), each time **5.8–7.7 s before** the fixed curve would trip (about 7 s) |
 | `ggai --try-escalate`: SET_LIMITS 1000 A, RESET, write "trip 1000", setuid(0), priority 63 | all `EPERM`; denials counted and logged to `slog2` as `DENIED`; trip limit unchanged (15 A) |
 | `ggai --hog 4` during `ggmon -b 200` | 200 / 200 alarms, deadline 1 met 200 / 200 |
 | `kill -9` the advisor | `AI advisor lost - protection continues on fixed curves only`; then 50 / 50 alarms, deadline 1 met 50 / 50 |

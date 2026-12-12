@@ -60,4 +60,4 @@ from the latest run on QNX 8.0 (VirtualBox, boot image).
 | 12 | The profile model is trained on real data and does not cry wolf | `tools/train_ggai.py`, `tools/ggai_profile.h` | `docs/model_card.md` | 209,738 readings; 0.83 warnings/day train, 0 on held-out day |
 | 13 | The C model on QNX equals the Python training model | `tools/ggai_model.c` `ggai_reading_step()` | `make test` | `C MODEL MATCHES PYTHON` (8,201 vectors) |
 | 14 | Boots straight into protection; driver and AI unprivileged | `image/post_start.custom`, `drop_privileges()` | `pidin -p gridguardd -f aUN`, `pidin -p ggai -f aUN` | uid 520 / uid 521 |
-| 15 | All on-target checks together | `scripts/test_ai_guard.sh` | same | `RESULT: 10 passed, 0 failed` |
+| 15 | All on-target checks together | `scripts/test_ai_guard.sh` | same | `RESULT: 13 passed, 0 failed` ([log](../results/ai_guard/ai_guard_allowlist.log)) |

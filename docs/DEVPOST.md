@@ -93,7 +93,7 @@ a 50 Hz cycle).
 |---|---|
 | Earlier runs: 1,200 forced short circuits (three runs, one with the driver unprivileged), idle and with every CPU busy | **1,200 / 1,200** alarms delivered; slowest relay wake-up inside the 1 ms deadline in every run |
 | Simulated motor jam (+4 A over 10 s, 5 A circuit), fixed I²t curve only | trips after **13.0–13.5 s** |
-| Same jam, with the AI advisor (fast model) | AI-requested trip after **5.5–7.4 s**, **about 7 s earlier** (5.8–7.7 s over seven runs) |
+| Same jam, with the AI advisor (fast model) | AI-requested trip after **5.5–7.4 s** (seven runs), each time **5.8–7.7 s before** the fixed curve (about 7 s) |
 | AI tries to raise the trip limit to 1000 A, clear a trip, write commands, become root, raise its priority to 63 | **all refused** (`EPERM`): 3 by the driver, 2 by the kernel; counted and logged |
 | The same from a process under another uid (600): commands are an allowlist (root and `-C` uids), not a denylist of the AI | **all refused**, logged; the web panel (allowed with `-C 522`) can still reset |
 | AI burns every CPU (`ggai --hog 4`), 200 forced short circuits | **200 / 200** alarms, 1 ms deadline met **200 / 200** |
