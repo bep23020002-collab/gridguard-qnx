@@ -278,6 +278,8 @@ image/*.custom             mkqnximage snippets: install + start at boot
 scripts/mkimage.sh         build a QNX 8.0 image with GridGuard baked in
 scripts/demo.sh            the demo shown in the video
 docs/tutorial.md           codelab: your first QNX 8.0 resource manager
+codelab/priority-leash/    codelab: keep an untrusted process below your real-time loop
+                           (procnto -P, _NTO_CHF_FIXED_PRIORITY; submitted as qnx/codelabs PR #134)
 ```
 
 ## Build
