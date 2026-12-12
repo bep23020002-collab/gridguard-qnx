@@ -3,22 +3,13 @@ title: Dropping Root Isn't Enough: Keep an Untrusted Process Below Your Real-Tim
 summary: An unprivileged QNX 8.0 process can still raise itself above a priority-50 control loop. Cap it with procnto -P, then keep your own loop's priority with _NTO_CHF_FIXED_PRIORITY.
 categories: Real-Time & Security
 tags: intermediate
-platforms: QEMU, VirtualBox
-published: 2026-12-11
+platforms: VirtualBox
+published: 2026-12-12
 featured: false
-status: draft
-authors: Your Name
+status: published
+authors: bep23020002-collab
 feedback_link: https://github.com/qnx/codelabs/issues
 
-<!--
-BEFORE OPENING THE PR (remove this comment block when done):
-  - Set `authors`, set `published` to the real go-live date, set `status: published`.
-  - Outputs E4-E7 and the build were verified on QNX 8.0 (VirtualBox, x86_64,
-    image with -P 20). E2/E3 (no cap) were not re-run with these two programs;
-    the same behaviour (priority 63 allowed) was measured on the default image
-    with GridGuard's advisor. If possible, run E2/E3 on a plain image and paste.
-  - No timing numbers anywhere (QNX licence 4.6(i)).
--->
 
 # Dropping Root Isn't Enough: Keep an Untrusted Process Below Your Real-Time Loop
 
@@ -61,10 +52,10 @@ Duration: 4:00
 
 Download the files that come with this codelab into one folder on your host:
 
-- [pulseloop.c](./pulseloop.c): a 1 kHz pulse-driven loop. It starts as root, creates its loop thread at `SCHED_FIFO` priority 50, drops to uid 520 and locks all abilities.
-- [untrusted.c](./untrusted.c): an "untrusted" program. It drops to uid 521, locks all abilities, then tries `setuid(0)` and tries to raise itself to priority 63.
-- [Makefile](./Makefile): builds both with `qcc`.
-- [options.leash](./options.leash): a `mkqnximage` options file that adds `-P 20` to `procnto`.
+- [pulseloop.c](https://github.com/bep23020002-collab/gridguard-qnx/blob/main/codelab/priority-leash/pulseloop.c): a 1 kHz pulse-driven loop. It starts as root, creates its loop thread at `SCHED_FIFO` priority 50, drops to uid 520 and locks all abilities.
+- [untrusted.c](https://github.com/bep23020002-collab/gridguard-qnx/blob/main/codelab/priority-leash/untrusted.c): an "untrusted" program. It drops to uid 521, locks all abilities, then tries `setuid(0)` and tries to raise itself to priority 63.
+- [Makefile](https://github.com/bep23020002-collab/gridguard-qnx/blob/main/codelab/priority-leash/Makefile): builds both with `qcc`.
+- [options.leash](https://github.com/bep23020002-collab/gridguard-qnx/blob/main/codelab/priority-leash/options.leash): a `mkqnximage` options file that adds `-P 20` to `procnto`.
 
 ### A QNX 8.0 VM
 
@@ -160,7 +151,7 @@ The loop runs at 50. Now run the untrusted program. It drops to uid 521 and lock
 /tmp/untrusted
 ```
 
-On a default image (no `-P` option), expect:
+On a default image (no `-P` option), expect the following. This output is what `untrusted.c` prints in that case; the author verified the capped-image runs later in this codelab on QNX 8.0, and saw the same "63 allowed" behaviour on a default image with GridGuard's advisor, but did not re-run these two programs on a default image:
 
 ```text
 untrusted: running as uid 521, all abilities denied+locked
@@ -339,32 +330,36 @@ See [ChannelCreate()](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutri
 ## Bonus: untrusted clients in a resource manager
 Duration: 5:00
 
-In GridGuard, the untrusted process (an AI advisor) is also a **client** of the driver's resource manager, `/dev/gridguard`. It may send advice, but must not change trip limits or reset a trip. Two resource-manager hooks make that safe.
+In GridGuard, the untrusted process (an AI advisor) is also a **client** of the driver's resource manager, `/dev/gridguard`. It may send advice, but must not change trip limits or reset a trip, and neither may any other process except root and the web panel. Two resource-manager hooks make that safe.
 
-### Ask the kernel who the client is, and fail closed
+### Ask the kernel who the client is: allowlist, and fail closed
 
-Do not trust anything the client sends about itself. Ask the kernel for the client's credentials on each privileged request with [iofunc_client_info_ext()](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/i/iofunc_client_info_ext.html):
+Do not trust anything the client sends about itself. Ask the kernel for the client's credentials on each request that changes state, with [iofunc_client_info_ext()](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/i/iofunc_client_info_ext.html). Decide with an **allowlist** (who may change state), not a denylist of one known-bad uid: a denylist lets every other unprivileged process through.
 
 ```c
-static bool client_is_untrusted(resmgr_context_t *ctp)
+static int check_control(resmgr_context_t *ctp)
 {
     struct _client_info *info = NULL;
     if (iofunc_client_info_ext(ctp, 0, &info, 0) != EOK || info == NULL)
-        return true;                       /* fail closed */
-    bool untrusted = ((int)info->cred.euid == untrusted_uid);
+        return EPERM;                      /* fail closed */
+    int euid = (int)info->cred.euid;
     iofunc_client_info_ext_free(&info);
-    return untrusted;
+    if (euid == 0 || euid == control_uid)  /* root and one trusted uid */
+        return EOK;
+    return EPERM;                          /* everyone else, the advisor included */
 }
 ```
 
-If the kernel call fails, the function says "untrusted". An error then refuses the request instead of granting it. In `io_devctl()` and `io_write()`, check it before any command that changes state, and return `EPERM`:
+If the kernel call fails, the request is refused, so an error never grants access. In `io_devctl()` and `io_write()`, call it before any command that changes state:
 
 ```c
 case DCMD_SET_LIMITS:
-    if (client_is_untrusted(ctp))
-        return EPERM;
+    if ((status = check_control(ctp)) != EOK)
+        return status;
     ...
 ```
+
+Read-only requests (status, subscribing to alarms) can stay open to everyone, so the device file itself can keep permissive modes. The check is per request, on the caller's real credentials.
 
 ### Notice when the untrusted client dies
 
@@ -395,7 +390,7 @@ To keep an untrusted process from outranking your real-time loop on QNX 8.0:
 2. Boot `procnto` with `-P <n>`, below your critical priorities. With `mkqnximage`, set `PROC_OPTIONS="-P 20"` in an options file. Check it with `pidin -p 1 arg`.
 3. Create your critical threads as root, with explicit `SCHED_FIFO` priorities, before you drop root.
 4. If those threads are woken by pulses, create their channel with `_NTO_CHF_FIXED_PRIORITY`. Otherwise the cap from step 2 clamps them after the drop.
-5. In a resource manager, identify clients with `iofunc_client_info_ext()` and treat an error as "untrusted". Use `io_close_ocb` to notice when a client dies.
+5. In a resource manager, identify clients with `iofunc_client_info_ext()`, allow state changes only from an allowlist, and treat an error as "refuse". Use `io_close_ocb` to notice when a client dies.
 
 Keep `untrusted` as a test. Run it on every new image: it prints `PASS` only when the process cannot become root and cannot reach your loop's priority.
 
@@ -405,4 +400,4 @@ Keep `untrusted` as a test. Run it on every new image: it prints `PASS` only whe
 - [procmgr_ability()](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/p/procmgr_ability.html)
 - [ChannelCreate()](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/c/channelcreate.html)
 - [iofunc_client_info_ext()](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/i/iofunc_client_info_ext.html)
-- GridGuard source: `src/sampler.c`, `src/gridguardd.c`, `tools/ggai.c`, `image/options.gridguard`
+- [GridGuard source](https://github.com/bep23020002-collab/gridguard-qnx): `src/sampler.c`, `src/gridguardd.c` (`check_control()`), `tools/ggai.c`, `image/options.gridguard`
