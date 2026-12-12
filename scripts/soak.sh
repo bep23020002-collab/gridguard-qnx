@@ -53,4 +53,4 @@ for ph in idle load hog; do
     eval "echo \"  $ph: \$t_$ph faults, \$m_$ph without alarm, deadline 1 met \$a_$ph, deadline 2 met \$b_$ph\""
 done
 echo "  details of every imperfect round: $T/misses.log"
-slog2info -b gridguard | grep -c "AI advisor lost" | sed 's/^/  AI advisor crashes survived: /'
+slog2info -b gridguard | grep -c "AI advisor lost" | sed 's/^/  "AI advisor lost" lines still in the slog2 buffer: /'

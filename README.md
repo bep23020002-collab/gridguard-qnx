@@ -432,10 +432,30 @@ tripped at once on the fixed curve. Offline, on the held-out real day, the
 same synthetic overload is flagged after 51 s and tripped after 520 s
 (`docs/model_card.md`).
 
-**VM caveat.** In a VM the hypervisor occasionally stalls the whole guest,
-so the sampler's late-tick count is not zero on every run. That is a
-property of the virtual hardware, not of GridGuard or QNX. Bare-metal runs
-are on the to-do list.
+**Soak test** ([`docs/SOAK.md`](docs/SOAK.md), `scripts/soak.sh`, logs in
+[`results/soak/`](results/soak/)). Each cycle forces 1000 short circuits
+idle, 1000 with every CPU busy and 1000 while the AI hogs every CPU, then
+kills and restarts the AI.
+
+| Run | Faults | Alarms missing | Deadline 2 (≤ 10 ms) met |
+|---|---|---|---|
+| 8 h overnight | 846,000 | **11** (about 1 in 77,000) | 845,988 |
+| 2 h rerun, miss diagnostics on | 207,000 | **0** | **207,000** |
+| 8 h, miss diagnostics on | 828,000 | **0** | **828,000** |
+
+A missing alarm also counts as a late relay, so 845,988 means 11 missing
+alarms plus 1 late one. The two diagnostic runs, with the same
+driver code, saw no miss in 1,035,000 faults, so the cause of the 11 is
+not yet found. `ggmon -L` now classifies every miss:
+either a trip latched without the alarm arriving, or a fault that ended
+before the sampler saw it.
+
+**VM caveat: sampler late ticks.** GridGuard's own sampling requirement
+(no 1 kHz tick more than half a period late) is **not met on the VM**: the
+`sampler late ticks` count that `ggmon` prints grows steadily over hours.
+The relay deadlines are counted separately and held. We think VirtualBox
+does not deliver a 1 kHz guest timer evenly, but have not proven it; the
+same test on bare metal (Raspberry Pi 5) is the next step.
 
 ## Proof it runs on QNX 8.0
 

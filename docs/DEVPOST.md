@@ -94,6 +94,7 @@ a 50 Hz cycle).
 | Kernel trace (tracelogger) while the AI hogs every CPU | the AI's thread goes READY, GridGuard's relay thread RUNS; 5 / 5 deadlines met |
 | Same code with the protection at the load's priority (10) instead of 50/60, every CPU busy | 1 ms deadline met only **35–40 / 200** times (10 ms deadline: 191–195 / 200), instead of 200 / 200 for both |
 | One real day from my board replayed into QNX at 60×, SYNTHETIC overload on top | real data judged normal; the AI asked for the trip at 11.8 A, before the 13 A rating; a SYNTHETIC short tripped at once |
+| Soak test: 3 phases per cycle (idle / every CPU busy / AI hogging every CPU), AI killed and restarted every cycle | 8 h overnight: 846,000 forced short circuits, **11 alarms missing** (about 1 in 77,000), 10 ms deadline met 845,988; 2 h rerun with miss diagnostics: 207,000, **0 missing**, 10 ms deadline met **207,000 / 207,000**; 8 h with miss diagnostics: 828,000, **0 missing**, 10 ms deadline met **828,000 / 828,000**. Same driver code in all three runs; the cause of the first night's 11 misses is not yet found. Details and logs: `docs/SOAK.md` |
 
 The tests are scripts in the repository (`scripts/test_ai_guard.sh`: 10 / 10
 PASS; `scripts/compare_priority.sh`) and print PASS/FAIL, so anyone with
