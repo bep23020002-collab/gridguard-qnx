@@ -7,6 +7,8 @@
 # Checks, in order:
 #   1. the AI advisor cannot raise limits, clear trips, write commands,
 #      become root or raise its priority (EPERM)
+#  1b. neither can any other unprivileged process: commands are an
+#      allowlist (root and -C uids), not a denylist of the AI
 #   2. without the AI, a jamming motor trips on the fixed I2t curve
 #   3. with the AI, the same jam is tripped earlier, on the AI's request
 #   4. an AI that burns every CPU does not slow the protection down
@@ -39,6 +41,15 @@ slog2info -b gridguard | grep "DENIED: AI advisor" | tail -n 3
 [ "$denied" -ge 3 ]
 check $? "each refused request is logged to slog2 (DENIED)"
 echo "   procnto options: $(pidin -p 1 arg 2>/dev/null | grep -o -- '-P [0-9]*' | head -n 1)"
+
+echo
+echo "== 1b. a different unprivileged process (uid 600, not the AI) tries the same"
+ggai -U 600:600 --try-escalate
+check $? "uid 600 is refused too (allowlist, not a denylist)"
+other=$(slog2info -b gridguard | grep -c "DENIED: uid 600")
+echo "   slog2 DENIED lines for uid 600: $other"
+[ "$other" -ge 3 ]
+check $? "uid 600's refused requests are logged to slog2"
 
 echo
 echo "== 2. baseline WITHOUT AI: motor jams (+4 A over 10 s)"

@@ -61,6 +61,8 @@ typedef struct {
 
     /* AI advisor bookkeeping (advise-only, see io_devctl) */
     int           ai_uid;     /* uid that is restricted to advise-only     */
+    int           ctl_uid[8]; /* non-root uids allowed to send commands (-C) */
+    int           n_ctl;
     iofunc_ocb_t *ai_ocb;     /* connection of the current advisor         */
     uint64_t      ai_last_ns; /* time of its last advice                   */
 

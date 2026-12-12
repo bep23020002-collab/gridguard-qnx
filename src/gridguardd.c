@@ -15,6 +15,9 @@
  *                   [-r rated_A] [-t trip_A] [-k i2t_A2s] [-q prio]
  *                   [-U user|uid:gid] [-R]   (-U: run as user; -R: keep root abilities)
  *                   [-A ai_uid]              (uid restricted to advise-only, default 521)
+ *                   [-C uid]...              (non-root uid allowed to send commands;
+ *                                             repeatable. Everyone else, the AI included,
+ *                                             is refused: an allowlist, not a denylist)
  *                   [-c demo|class10]        (thermal curve: short demo I2t, or a
  *                                             class-10 motor-protection thermal image)
  *
@@ -114,20 +117,35 @@ static int format_status(char *buf, size_t len)
 }
 
 /*
- * Who is calling? The AI advisor runs as its own uid (-A, default 521) and
- * is restricted to advise-only. We ask the kernel for the client's
- * credentials on every privileged request, so the check cannot be faked by
- * the client. If the kernel call fails we treat the caller as restricted
- * (fail closed).
+ * Who may change the protection? An ALLOWLIST: only root and the uids given
+ * with -C (for example the web panel) may send commands, change limits or
+ * clear a trip. Everyone else is refused, not just the AI advisor: a rogue
+ * process under any other uid gets the same EPERM. The AI (-A, default 521)
+ * keeps its own advise-only channel (GG_DCMD_ADVISE), which can only make
+ * the breaker more careful.
+ *
+ * We ask the kernel for the client's credentials on every privileged
+ * request, so the check cannot be faked by the client. If the kernel call
+ * fails we refuse (fail closed).
  */
-static bool client_is_ai(resmgr_context_t *ctp)
+static int client_euid(resmgr_context_t *ctp)
 {
     struct _client_info *info = NULL;
     if (iofunc_client_info_ext(ctp, 0, &info, 0) != EOK || info == NULL)
-        return true;
-    bool ai = ((int)info->cred.euid == gg.ai_uid);
+        return -1;
+    int euid = (int)info->cred.euid;
     iofunc_client_info_ext_free(&info);
-    return ai;
+    return euid;
+}
+
+static bool uid_may_control(int euid)
+{
+    if (euid == 0)
+        return true;
+    for (int i = 0; i < gg.n_ctl; i++)
+        if (gg.ctl_uid[i] == euid)
+            return true;
+    return false;
 }
 
 static int deny_ai(const char *what)
@@ -137,6 +155,20 @@ static int deny_ai(const char *what)
     pthread_mutex_unlock(&gg.lock);
     slog2f(gg_log, 0, SLOG2_WARNING,
            "DENIED: AI advisor (uid %d) attempted %s -> EPERM", gg.ai_uid, what);
+    return EPERM;
+}
+
+/* EOK if the caller may change the protection, else EPERM (logged). */
+static int check_control(resmgr_context_t *ctp, const char *what)
+{
+    int euid = client_euid(ctp);
+    if (euid < 0 || euid == gg.ai_uid)     /* the AI never, even if listed */
+        return deny_ai(what);
+    if (uid_may_control(euid))
+        return EOK;
+    slog2f(gg_log, 0, SLOG2_WARNING,
+           "DENIED: uid %d (not root or a -C control uid) attempted %s -> EPERM",
+           euid, what);
     return EPERM;
 }
 
@@ -235,9 +267,9 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
     cmd[n] = '\0';
     cmd[strcspn(cmd, "\r\n")] = '\0';
 
-    /* Text commands can raise limits or clear a trip: not for the AI. */
-    if (client_is_ai(ctp))
-        return deny_ai("write command");
+    /* Text commands can raise limits or clear a trip: allowlist only. */
+    if ((status = check_control(ctp, "write command")) != EOK)
+        return status;
 
     if ((status = handle_command(cmd)) != EOK)
         return status;
@@ -268,8 +300,8 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
         break;
     }
     case GG_DCMD_SET_LIMITS:
-        if (client_is_ai(ctp))
-            return deny_ai("SET_LIMITS");
+        if ((status = check_control(ctp, "SET_LIMITS")) != EOK)
+            return status;
         if (in_len < sizeof(gg_limits_t))
             return EINVAL;
         pthread_mutex_lock(&gg.lock);
@@ -278,8 +310,8 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
         break;
 
     case GG_DCMD_RESET:
-        if (client_is_ai(ctp))
-            return deny_ai("RESET");
+        if ((status = check_control(ctp, "RESET")) != EOK)
+            return status;
         pthread_mutex_lock(&gg.lock);
         gg_reset_trip_locked();
         pthread_mutex_unlock(&gg.lock);
@@ -407,7 +439,8 @@ static void usage(const char *argv0)
     fprintf(stderr,
         "usage: %s [-s sim|udp] [-p period_us] [-P udp_port]\n"
         "          [-r rated_A] [-t trip_A] [-k i2t_A2s] [-q sampler_prio]\n"
-        "          [-U user|uid:gid] [-R] [-A ai_uid] [-c demo|class10]\n",
+        "          [-U user|uid:gid] [-R] [-A ai_uid] [-C control_uid]...\n"
+        "          [-c demo|class10]\n",
         argv0);
     exit(EXIT_FAILURE);
 }
@@ -509,7 +542,7 @@ int main(int argc, char **argv)
 
     int opt;
     gg.ai_uid = 521;
-    while ((opt = getopt(argc, argv, "s:p:P:r:t:k:q:U:RA:c:")) != -1) {
+    while ((opt = getopt(argc, argv, "s:p:P:r:t:k:q:U:RA:C:c:")) != -1) {
         switch (opt) {
         case 'c':
             if      (strcmp(optarg, "class10") == 0) gg.curve = 1;
@@ -517,6 +550,10 @@ int main(int argc, char **argv)
             else usage(argv[0]);
             break;
         case 'A': gg.ai_uid   = atoi(optarg); break;
+        case 'C':
+            if (gg.n_ctl < (int)(sizeof gg.ctl_uid / sizeof gg.ctl_uid[0]))
+                gg.ctl_uid[gg.n_ctl++] = atoi(optarg);
+            break;
         case 'U': run_as    = optarg; break;
         case 'R': keep_root = 1;      break;
         case 's':

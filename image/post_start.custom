@@ -3,7 +3,9 @@
 # then switches to the unprivileged uid/gid 520 and denies + locks every
 # procmgr ability (see drop_privileges() in src/gridguardd.c).
 echo "Starting gridguardd (/dev/gridguard)"
-/system/bin/gridguardd -s sim -U 520:520 &
+# -C 522: the web panel (ggweb, uid 522) may send commands; apart from root,
+# every other uid, the AI's 521 included, is refused (allowlist).
+/system/bin/gridguardd -s sim -U 520:520 -C 522 &
 waitfor /dev/gridguard 5
 # AI advisor: learns normal load, may only WARN / REQUEST a trip.
 # Low priority (8), its own uid 521 (restricted to advise-only by gridguardd),
