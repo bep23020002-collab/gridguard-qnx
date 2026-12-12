@@ -1,10 +1,19 @@
-# GridGuard for QNX: AI-assisted power protection that QNX keeps on a leash
+# GridGuard for QNX: robot motor power protection with an AI that QNX keeps on a leash
+
+**When a robot's motor jams, who cuts the power within 1 ms, and makes
+sure the AI can't stop it?**
 
 ![GridGuard: 200/200 relay deadlines met while the AI hogs every CPU; the AI trips a jamming motor about 7 s earlier; 5/5 AI escalation attempts refused](docs/gallery/01-cover.png)
 
 ![The ggweb panel served from QNX 8.0: a simulated motor jam; the AI asks for the trip at 4.54 A, below the 5 A rating; then, with the AI killed, a short circuit still trips at once](docs/img/web-panel.gif)
 
 *Recorded from `ggweb` on the QNX 8.0 VM (`tools/web_capture.py`): a simulated jam, the AI-requested trip, then the AI killed and a short circuit still tripping.*
+
+| A robot needs | GridGuard on QNX 8.0 does |
+|---|---|
+| an **emergency stop** that the rest of the software cannot delay | the relay thread runs **within 1 ms** of a detected short circuit: 200 / 200 while the AI hogs every CPU |
+| to **stop a stalling motor** before its windings overheat | the AI spots the jam and asks for the trip about **7 s before** the fixed thermal curve (simulator: 5.8 s vs about 13 s) |
+| an **AI that can never switch the safety function off** | only root and allowlisted uids may change a limit or clear a trip; the AI's attempts get `EPERM` and are logged; if the AI dies, the fixed curves carry on |
 
 **Problem.** When a robot joint, a mobile robot's drive or a medical
 cart's motor starts to jam, the current creeps up and the power must be
@@ -13,9 +22,7 @@ software, on the same CPU as the robot's UI, networking and now AI. If the
 protection waits behind them, or if the AI gets to change a trip limit, the
 device is less safe than the bimetal strip it replaced.
 
-**What I built.** GridGuard began as my ESP32 final-year project for
-electricity monitoring. This repository moves the *protection* layer onto
-**QNX 8.0**. It runs as a user-space **resource manager** that exposes the
+**What I built.** A motor power-protection layer for **QNX 8.0**. It runs as a user-space **resource manager** that exposes the
 circuit as `/dev/gridguard`, samples at 1 kHz from a kernel timer pulse, and
 pushes trip alarms to the relay controller through **kernel message
 passing**. The alarm path never polls. The driver starts at boot from a
@@ -27,7 +34,9 @@ a fast one that learns this load's normal 1 kHz current in its first 5 s
 and spots a jamming motor seconds before the fixed thermal curve would
 (shown on the built-in simulator), and a slow one trained offline on about
 20 days of real readings (recorded over three months) from my own GridGuard board, which flags a 10 s
-reading that is unusual for that time of day. QNX keeps it on a leash: it
+reading that is unusual for that time of day. The same protection logic has been checked on real
+current: GridGuard started as my ESP32 final-year project, and that board
+has measured a socket in my home since July. QNX keeps the AI on a leash: it
 may only **WARN** or **REQUEST a trip**, never raise a limit or clear a
 fault, and its crash or CPU hogging doesn't make the protection miss its
 deadlines (see [AI on a leash](#ai-on-a-leash)).

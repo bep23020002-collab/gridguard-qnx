@@ -1,8 +1,11 @@
-# GridGuard: AI-assisted motor power protection that QNX keeps on a leash
+# GridGuard: robot motor power protection with an AI that QNX keeps on a leash
 
 **Category:** Robotics & Medical
 **Tagline:** Trips a jamming robot motor seconds before the fixed thermal
 curve, and QNX makes sure the AI can only make it stop sooner, never later.
+
+**When a robot's motor jams, who cuts the power within 1 ms, and makes
+sure the AI can't stop it?**
 
 When a hospital delivery robot's wheel jams on a door threshold, its motor
 current creeps up. GridGuard's fixed thermal curve cuts the power after
@@ -27,6 +30,14 @@ wrong:
 2. **The AI gets its hands on a safety function.** A model that can change
    a trip limit or clear a fault can get it wrong, or be hijacked.
 
+## What a robot needs, and what GridGuard does
+
+| A robot needs | GridGuard on QNX 8.0 does |
+|---|---|
+| an **emergency stop** that the rest of the software cannot delay | the relay thread runs **within 1 ms** of a detected short circuit: 200 / 200 while the AI hogs every CPU |
+| to **stop a stalling motor** before its windings overheat | the AI spots the jam and asks for the trip about **7 s before** the fixed thermal curve (simulator: 5.8 s vs about 13 s) |
+| an **AI that can never switch the safety function off** | only root and allowlisted uids may change a limit or clear a trip; the AI's attempts get `EPERM` and are logged; if the AI dies, the fixed curves carry on |
+
 ## What I built
 
 **GridGuard for QNX** is a power-protection driver for QNX 8.0 with an AI
@@ -48,8 +59,9 @@ advisor that **can make the breaker more careful but never less safe**.
 
   Either way, it can only send **WARN** or **REQUEST TRIP**.
 - **QNX keeps the AI on a leash:**
-  - The driver asks the kernel who is calling. Limit changes, resets and
-    commands from the AI's uid get `EPERM` and are logged.
+  - The driver asks the kernel who is calling. Only root and allowlisted
+    uids may change limits, reset or send commands; the AI, and any other
+    process, gets `EPERM`, and every refusal is logged.
   - The AI runs at priority 8 with every `procmgr` ability locked, and the
     boot image caps every unprivileged process at priority 19. The
     protection runs at 50 and 60.
