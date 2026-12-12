@@ -27,7 +27,7 @@ echo "== setup: fresh gridguardd as uid 520, no advisor running"
 slay -f ggai >/dev/null 2>&1
 slay -f gridguardd >/dev/null 2>&1
 sleep 1
-gridguardd -s sim -U 520:520 > /dev/null 2>&1 < /dev/null &
+gridguardd -s sim -U 520:520 -C 522 > /dev/null 2>&1 < /dev/null &
 sleep 1
 [ -e /dev/gridguard ]; check $? "/dev/gridguard present"
 
@@ -112,4 +112,8 @@ slog2info -b gridguard | grep DENIED | tail -n 5
 
 echo
 echo "RESULT: $pass passed, $fail failed"
+
+# leave the target as it boots: advisor running again (the web panel,
+# uid 522, is already allowed by -C 522 above)
+ggai -U 521:521 > /dev/null 2>&1 < /dev/null &
 [ $fail -eq 0 ]
