@@ -1,0 +1,17 @@
+== 1. bad -T arguments are refused
+PASS: every malformed -T is rejected (usage, exit 1)
+
+== 2. default: no -T, a trip sends nothing
+   'trip output' slog2 lines: 0 -> 0
+PASS: no trip output without -T
+
+== 3. -T 127.0.0.1:5006:test, a short circuit trips
+Dec 12 17:28:53.104              gridguard.1478678                 main*     0  trip output enabled: OPEN -> 127.0.0.1:5006
+Dec 12 17:28:54.302              gridguard.1478678                 main      0  trip output: OPEN (SHORT-CIRCUIT, trip 1) sent 5/5 to 127.0.0.1:5006
+PASS: one OPEN burst per trip
+PASS: the burst names the reason and was sent 5/5
+PASS: the next trip sends again (trip 2)
+
+== restore boot settings
+
+RESULT: 5 passed, 0 failed
