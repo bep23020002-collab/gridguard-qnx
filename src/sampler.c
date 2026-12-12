@@ -77,6 +77,7 @@ static void trip_locked(gg_trip_reason_t why)
         }
     }
     gg.st.clients_notified = delivered;
+    gg_tripout_kick();   /* -T: a real relay opens too (no-op otherwise) */
 
     slog2f(gg_log, 0, SLOG2_CRITICAL,
            "TRIP %s at I=%.2f A, sample %llu, %u client(s) notified",

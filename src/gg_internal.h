@@ -33,6 +33,7 @@ typedef struct {
     unsigned period_us;
     int      sampler_prio;
     int      udp_port;
+    int      tripout;        /* -T: send OPEN to a real relay on trip   */
     gg_limits_t limits;
 
     /* live values written by the sampler */
@@ -79,6 +80,11 @@ void gg_request_trip_locked(gg_trip_reason_t why);
 /* sources.c */
 int  gg_source_start(void);
 void gg_source_sim_step_locked(uint64_t now_ns);
+
+/* tripout.c (optional, -T) */
+int  gg_tripout_parse(const char *arg);
+int  gg_tripout_start(void);
+void gg_tripout_kick(void);
 
 /* time helper */
 uint64_t gg_now_ns(void);

@@ -98,12 +98,13 @@ static void do_status(int c)
         "\"voltage_v\":%.2f,\"thermal_pct\":%.2f,\"rated_a\":%.2f,"
         "\"trip_a\":%.2f,\"samples\":%llu,\"trip_count\":%u,"
         "\"ai_online\":%s,\"ai_advice\":\"%s\",\"ai_score\":%.2f,"
-        "\"ai_reason\":\"%s\",\"ai_denied\":%u,\"source\":\"%s\"}",
+        "\"ai_reason\":\"%s\",\"ai_denied\":%u,\"source\":\"%s\",\"tripout\":%s}",
         gg_state_str(s.state), gg_reason_str(s.trip_reason), s.current_a,
         s.voltage_v, s.thermal_pct, s.limits.rated_a, s.limits.trip_a,
         (unsigned long long)s.samples, s.trip_count,
         s.ai_online ? "true" : "false", advice_word(s.ai_level), s.ai_score,
-        reason, s.ai_denied, s.source ? "udp" : "sim");
+        reason, s.ai_denied, s.source ? "udp" : "sim",
+        s.tripout ? "true" : "false");
     reply(c, "200 OK", "application/json", body, (size_t)n);
 }
 

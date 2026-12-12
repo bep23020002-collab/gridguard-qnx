@@ -33,7 +33,7 @@ button:hover,button.press{border-color:var(--b);background:#1f3a5f}#log{font:14p
  <p><span class="k">State</span><span id="state" class="big">&ndash;</span> &nbsp; <span id="reason" style="color:var(--mut)"></span></p>
  <p><span class="k">Limits</span><span id="lim">&ndash;</span></p>
  <p><span class="k">Sampler</span><span id="samp">&ndash;</span></p>
- <div style="margin-top:14px"><b>Fault injection (simulator)</b><br>
+ <div id="fi" style="margin-top:14px"><b>Fault injection (simulator)</b><br>
  <button id="b_jam" onclick="cmd('jam')">Wheel jams (+4 A over 10 s)</button><button id="b_short" onclick="cmd('short')">Short circuit (40 A)</button><button id="b_reset" onclick="cmd('reset')">Reset breaker</button></div>
 </section>
 <section class="card">
@@ -55,7 +55,10 @@ async function cmd(c){try{const r=await fetch('/cmd/'+c,{method:'POST'});press(c
 function press(c){const b=$('b_'+c);if(b){b.classList.add('press');setTimeout(()=>b.classList.remove('press'),600)}log('button: '+c)}
 function render(s){
  const trip=s.state==='TRIPPED';$('relay').className='relay '+(trip?'off':'on');
- $('relay').textContent=trip?'RELAY OPEN — POWER CUT':'RELAY CLOSED — POWER ON';
+ const live=s.source==='udp';
+ $('relay').textContent=live?(s.tripout?(trip?'QNX TRIPPED → OPEN SENT':'QNX CLOSED · BOARD RELAY ARMED'):(trip?'QNX TRIPPED (monitor only)':'QNX BREAKER CLOSED (monitor only)')):(trip?'RELAY OPEN — POWER CUT':'RELAY CLOSED — POWER ON');
+ $('title').textContent=live?'LIVE: real current from GridGuard board (ESP32 + PZEM-004T, 230 V) over UDP':'Delivery robot drive motor (simulated)';
+ $('fi').style.display=live?'none':'';
  const r=s.rated_a||1,full=r*2;$('cur').textContent=s.current_a.toFixed(2)+' A';
  $('curf').style.width=Math.min(100,s.current_a/full*100)+'%';$('curf').style.background=col(s.current_a>r?'r':s.current_a>0.9*r?'y':'g');
  $('curm').style.left=(r/full*100)+'%';

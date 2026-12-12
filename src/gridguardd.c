@@ -440,7 +440,7 @@ static void usage(const char *argv0)
         "usage: %s [-s sim|udp] [-p period_us] [-P udp_port]\n"
         "          [-r rated_A] [-t trip_A] [-k i2t_A2s] [-q sampler_prio]\n"
         "          [-U user|uid:gid] [-R] [-A ai_uid] [-C control_uid]...\n"
-        "          [-c demo|class10]\n",
+        "          [-c demo|class10] [-T relay_ip:port[:token]]\n",
         argv0);
     exit(EXIT_FAILURE);
 }
@@ -542,7 +542,7 @@ int main(int argc, char **argv)
 
     int opt;
     gg.ai_uid = 521;
-    while ((opt = getopt(argc, argv, "s:p:P:r:t:k:q:U:RA:C:c:")) != -1) {
+    while ((opt = getopt(argc, argv, "s:p:P:r:t:k:q:U:RA:C:c:T:")) != -1) {
         switch (opt) {
         case 'c':
             if      (strcmp(optarg, "class10") == 0) gg.curve = 1;
@@ -550,6 +550,9 @@ int main(int argc, char **argv)
             else usage(argv[0]);
             break;
         case 'A': gg.ai_uid   = atoi(optarg); break;
+        case 'T':
+            if (gg_tripout_parse(optarg) != 0) usage(argv[0]);
+            break;
         case 'C':
             if (gg.n_ctl < (int)(sizeof gg.ctl_uid / sizeof gg.ctl_uid[0]))
                 gg.ctl_uid[gg.n_ctl++] = atoi(optarg);
@@ -576,6 +579,7 @@ int main(int argc, char **argv)
     gg.st.period_us = gg.period_us;
     gg.st.curve     = (uint32_t)gg.curve;
     gg.st.source    = (uint32_t)gg.source;
+    gg.st.tripout   = (uint32_t)gg.tripout;
     gg.st.limits    = gg.limits;
 
     /* Default QNX mutexes already do priority inheritance; we say so
@@ -618,7 +622,8 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
-    if (gg_source_start() != 0 || gg_sampler_start() != 0) {
+    if (gg_source_start() != 0 || gg_tripout_start() != 0 ||
+        gg_sampler_start() != 0) {
         fprintf(stderr, "failed to start worker threads\n");
         return EXIT_FAILURE;
     }

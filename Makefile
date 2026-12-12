@@ -13,7 +13,7 @@ CFLAGS  ?= -O2 -g
 CFLAGS  += -Wall -Wextra -std=gnu11 -D_QNX_SOURCE -Iinclude
 OUT     := build/$(ARCH)
 
-DAEMON_SRC := src/gridguardd.c src/sampler.c src/sources.c
+DAEMON_SRC := src/gridguardd.c src/sampler.c src/sources.c src/tripout.c
 
 all: $(OUT)/gridguardd $(OUT)/ggmon $(OUT)/ggload $(OUT)/ggai $(OUT)/ggpanel $(OUT)/ggweb
 

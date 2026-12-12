@@ -95,6 +95,9 @@ typedef struct {
     /* which thermal curve is active: 0 = short demo I2t, 1 = IEC 60947-4-1
      * trip-class-10-style thermal image (see src/sampler.c) */
     uint32_t curve;
+
+    /* 1 = gridguardd -T: a trip also sends OPEN to a real relay over UDP */
+    uint32_t tripout;
 } gg_status_t;
 
 /* Last GG_WAVE_LEN current samples, oldest first (1 sample per period). */
