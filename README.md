@@ -25,8 +25,8 @@ customised QNX image, then drops to an unprivileged user with every
 Next to it runs **`ggai`, an on-device AI advisor** with two small models:
 a fast one that learns this load's normal 1 kHz current in its first 5 s
 and spots a jamming motor seconds before the fixed thermal curve would
-(shown on the built-in simulator), and a slow one trained offline on three
-months of real readings from my own GridGuard board, which flags a 10 s
+(shown on the built-in simulator), and a slow one trained offline on about
+20 days of real readings (recorded over three months) from my own GridGuard board, which flags a 10 s
 reading that is unusual for that time of day. QNX keeps it on a leash: it
 may only **WARN** or **REQUEST a trip**, never raise a limit or clear a
 fault, and its crash or CPU hogging doesn't make the protection miss its
@@ -84,11 +84,26 @@ model, the boot image, the training pipeline and all tests are new.
 How it is enforced:
 
 * **Who is calling is asked from the kernel**, not taken from the
-  message: `client_is_ai()` in [`src/gridguardd.c`](src/gridguardd.c) calls
-  `iofunc_client_info_ext()` on every privileged request. The AI's uid
-  (`-A`, default 521) gets `EPERM`, which is counted in the status and
-  logged to `slog2` as `DENIED`. If that call fails, the caller is treated
-  as the AI (fail closed).
+  message: `check_control()` in [`src/gridguardd.c`](src/gridguardd.c) calls
+  `iofunc_client_info_ext()` on every request that could change the
+  protection (limits, reset, text commands).
+* **An allowlist, not a denylist.** Only root and the uids given with `-C`
+  may change the protection. The boot image allows only the web panel
+  (`-C 522`). Every other uid gets `EPERM`, not just the AI: a rogue
+  process under any other uid is refused the same way. The AI's uid
+  (`-A`, default 521) is refused even if listed. Refusals of the AI are
+  counted in the status. Every refusal is logged to `slog2` as `DENIED`.
+  If the kernel call fails, the request is refused (fail closed).
+  `/dev/gridguard` stays mode 0666, so any program can read the status and
+  subscribe to alarms; the check is per request, on the caller's
+  credentials.
+* **Five escalation attempts, two guards.** `ggai --try-escalate` makes
+  five attempts:
+  * `SET_LIMITS`, `RESET` and a `write()` command are refused by
+    `gridguardd`. These are the three the driver counts and logs.
+  * `setuid(0)` and raising its own priority to 63 are refused by the
+    kernel, because of the locked abilities and `procnto -P 20`.
+  So "5 / 5 refused" means 3 refused by the driver and 2 by the kernel.
 * **Advice can only add caution.** `GG_DCMD_ADVISE` has no field that could
   delay, raise or clear anything. The worst a wrong or hijacked AI can do
   is a nuisance trip.
@@ -181,7 +196,7 @@ and `kill -9` is logged while protection continues.
 | **Least privilege:** `procmgr_ability()` deny + lock of every ability, switch to an unprivileged uid | [`src/gridguardd.c`](src/gridguardd.c) `drop_privileges()` |
 | **Startup / boot customization:** `mkqnximage` snippets put the binaries in `/system/bin`, start the driver and the AI at boot, and boot `procnto -P 20` (unprivileged priorities ≤ 19) | [`image/system_files.custom`](image/system_files.custom), [`image/post_start.custom`](image/post_start.custom), [`image/options.gridguard`](image/options.gridguard), [`scripts/mkimage.sh`](scripts/mkimage.sh) |
 | **Fixed-priority channel** (`_NTO_CHF_FIXED_PRIORITY`): the sampler keeps priority 50 after the driver drops root, instead of inheriting a clamped pulse priority | [`src/sampler.c`](src/sampler.c) `sampler_thread()` |
-| **Per-client security check:** `iofunc_client_info_ext()` gets the caller's uid from the kernel; the AI is advise-only | [`src/gridguardd.c`](src/gridguardd.c) `client_is_ai()`, `deny_ai()`, `io_devctl()` |
+| **Per-client security check:** `iofunc_client_info_ext()` gets the caller's uid from the kernel; only root and `-C` uids may change the protection (allowlist); the AI is advise-only | [`src/gridguardd.c`](src/gridguardd.c) `check_control()`, `deny_ai()`, `io_devctl()` |
 | **Client-death notification:** the kernel closes a dead process's connections, and `io_close_ocb` turns that into "AI advisor lost" | [`src/gridguardd.c`](src/gridguardd.c) `io_close_ocb()` |
 | **Microkernel isolation:** driver, AI advisor, relay client and load are separate processes talking only through messages | whole design |
 | System logger `slog2` (`slog2_register`, `slog2f`) | [`src/gridguardd.c`](src/gridguardd.c) `log_init()` |
@@ -380,7 +395,9 @@ That let the AI advisor raise itself to 63, above the relay (60). The boot
 image now passes `-P 20` to `procnto` ([`image/options.gridguard`](image/options.gridguard)),
 so unprivileged processes stay at 19 or below. The sampler keeps its 50
 through a `_NTO_CHF_FIXED_PRIORITY` channel. With that change, **9 / 9**
-checks pass (10 / 10 with the deadline check added since).
+checks pass. With the deadline checks and the allowlist check (a process
+under another uid, 600, is refused the same way) added since, **13 / 13**
+pass ([`results/ai_guard/ai_guard_allowlist.log`](results/ai_guard/ai_guard_allowlist.log)).
 
 **Same code, only the priorities differ** (`scripts/compare_priority.sh`,
 every CPU busy at priority 10, 200 forced short circuits each):
@@ -418,7 +435,7 @@ CPU:01 THREAD :THRUNNING  pid:688151 tid:5   <- the hog continues on the other C
 a recorded session (`tools/web_capture.py`, 814 snapshots) shows the jam
 tripping AI-REQUESTED 5.8 s after the button, short circuits tripping
 instantly at 42 A, the AI going OFFLINE when it is killed while a short
-still trips, and three refused escalation attempts counted live.
+still trips, and the three escalation attempts that reach the driver refused and counted live.
 
 **Thermal (I²t) curve, honestly.** The fixed curve's constants (5 A rating,
 50 A²s budget) are deliberately short, so that a trip fits in a demo: about

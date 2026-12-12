@@ -8,3 +8,4 @@ data/
 __pycache__/
 # published soak-test logs (counts only)
 !results/soak/*.log
+!results/ai_guard/*.log

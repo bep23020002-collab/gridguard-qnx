@@ -22,7 +22,7 @@ from the latest run on QNX 8.0 (VirtualBox, boot image).
 | R8 | Relay thread running ≤ 10 ms after the fault (half a 50 Hz cycle) | as R7 | `compare_priority.sh` | 200/200 met |
 | R9 | The driver runs without root after start-up | `drop_privileges()` (`-U 520:520`, `procmgr_ability` deny + lock) | `pidin -p gridguardd -f aUN`; slog2 self-test | uid 520, self-test EPERM |
 | R10 | The AI advisor may only WARN or REQUEST a trip | `io_devctl()` `GG_DCMD_ADVISE` | `test_ai_guard.sh` 3 | AI-REQUESTED trip |
-| R11 | The AI cannot change limits, reset or send commands | `client_is_ai()` (`iofunc_client_info_ext`), `deny_ai()` | `test_ai_guard.sh` 1 (`ggai --try-escalate`) | 3/3 EPERM, logged DENIED |
+| R11 | Only root and `-C` uids can change limits, reset or send commands. The AI and every other uid are refused (allowlist) | `check_control()` (`iofunc_client_info_ext`), `deny_ai()` | `test_ai_guard.sh` 1 (`ggai --try-escalate`, uid 521) and 1b (uid 600) | uid 521: 3/3 EPERM, uid 600: 3/3 EPERM, all logged DENIED; web panel (`-C 522`) reset still works ([log](../results/ai_guard/ai_guard_allowlist.log)) |
 | R12 | The AI cannot become root | `tools/ggai.c` `drop_privileges()` | `test_ai_guard.sh` 1 | EPERM |
 | R13 | The AI cannot outrank the protection threads | `image/options.gridguard` (`procnto -P 20`), ggai priority 8 | `test_ai_guard.sh` 1 (priority 63) | EPERM |
 | R14 | A CPU-hogging AI does not make GridGuard miss its deadline | priorities; ggai at 8 | `test_ai_guard.sh` 4 (`ggai --hog 4`) | 200/200 met |
@@ -51,7 +51,7 @@ from the latest run on QNX 8.0 (VirtualBox, boot image).
 | 3 | GridGuard's relay deadline (≤ 1 ms after detection) is met under full CPU load | `tools/ggmon.c` benchmark (`ClockCycles()` on both sides) | `ggload &` + `ggmon -b 200` | `deadline 1 ... 200 of 200 met` |
 | 4 | Only the priorities make the difference | `scripts/compare_priority.sh` (sampler/relay 50/60 vs 10/10) | same script | rtos `200 of 200 met`; flat `35–40 of 200 met` (two runs) |
 | 5 | The AI can only WARN or REQUEST a trip | `src/gridguardd.c` `io_devctl()` case `GG_DCMD_ADVISE` | `test_ai_guard.sh` 3 | `TRIP after 5.53 s: AI-REQUESTED ...` |
-| 6 | The AI cannot raise limits, reset, send commands | `client_is_ai()` (`iofunc_client_info_ext`), `deny_ai()` | `ggai --try-escalate` | `-> Operation not permitted` (x3), `DENIED: AI advisor (uid 521) attempted ...` in slog2 |
+| 6 | The AI, and any other non-allowlisted uid, cannot raise limits, reset, send commands | `check_control()` (`iofunc_client_info_ext`), `deny_ai()` | `ggai --try-escalate` | `-> Operation not permitted` (x3), `DENIED: AI advisor (uid 521) attempted ...` in slog2 |
 | 7 | The AI cannot become root or outrank the protection | `tools/ggai.c` `drop_privileges()` (`procmgr_ability` deny+lock), `image/options.gridguard` (`procnto -P 20`) | `ggai --try-escalate` | `become root ... Operation not permitted`, `raise own priority to 63 ... Operation not permitted` |
 | 8 | The sampler keeps priority 50 after the driver drops root | `src/sampler.c` `ChannelCreate(_NTO_CHF_FIXED_PRIORITY)` | `pidin -p gridguardd` | `gg-sampler 50f` |
 | 9 | A rogue AI that burns every CPU does not make GridGuard miss its deadline | `ggai --hog 4` (threads at priority 8) | `test_ai_guard.sh` 4 | `PASS: GridGuard's 1 ms relay deadline met 200/200 while the AI hogs the CPU` |

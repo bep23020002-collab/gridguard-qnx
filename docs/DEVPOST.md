@@ -87,7 +87,8 @@ a 50 Hz cycle).
 | Earlier runs: 1,200 forced short circuits (three runs, one with the driver unprivileged), idle and with every CPU busy | **1,200 / 1,200** alarms delivered; slowest relay wake-up inside the 1 ms deadline in every run |
 | Simulated motor jam (+4 A over 10 s, 5 A circuit), fixed I²t curve only | trips after **13.0–13.5 s** |
 | Same jam, with the AI advisor (fast model) | AI-requested trip after **5.5–7.4 s**, **about 7 s earlier** (5.8–7.7 s over seven runs) |
-| AI tries to raise the trip limit to 1000 A, clear a trip, write commands, become root, raise its priority to 63 | **all refused** (`EPERM`), counted and logged |
+| AI tries to raise the trip limit to 1000 A, clear a trip, write commands, become root, raise its priority to 63 | **all refused** (`EPERM`): 3 by the driver, 2 by the kernel; counted and logged |
+| The same from a process under another uid (600): commands are an allowlist (root and `-C` uids), not a denylist of the AI | **all refused**, logged; the web panel (allowed with `-C 522`) can still reset |
 | AI burns every CPU (`ggai --hog 4`), 200 forced short circuits | **200 / 200** alarms, 1 ms deadline met **200 / 200** |
 | AI killed with `kill -9` | "AI advisor lost" logged; **50 / 50** short circuits still tripped, 1 ms deadline met 50 / 50 |
 | Same simulated jam against a **standard IEC class-10 motor-protection curve** (`-c class10`) | class-10 curve alone: **294.8 s**; with the AI: **5.4 s** |
@@ -96,7 +97,14 @@ a 50 Hz cycle).
 | One real day from my board replayed into QNX at 60×, SYNTHETIC overload on top | real data judged normal; the AI asked for the trip at 11.8 A, before the 13 A rating; a SYNTHETIC short tripped at once |
 | Soak test: 3 phases per cycle (idle / every CPU busy / AI hogging every CPU), AI killed and restarted every cycle | 8 h overnight: 846,000 forced short circuits, **11 alarms missing** (about 1 in 77,000), 10 ms deadline met 845,988; 2 h rerun with miss diagnostics: 207,000, **0 missing**, 10 ms deadline met **207,000 / 207,000**; 8 h with miss diagnostics: 828,000, **0 missing**, 10 ms deadline met **828,000 / 828,000**. Same driver code in all three runs; the cause of the first night's 11 misses is not yet found. Details and logs: `docs/SOAK.md` |
 
-The tests are scripts in the repository (`scripts/test_ai_guard.sh`: 10 / 10
+**Why trip below the rating?** The AI asks for a trip only when the
+current is abnormal for this load *and* still rising, which is the
+signature of a developing stall. A steady new load below 90 % of the
+rating, normal load and motor inrush only get a warning or nothing
+(`make test`, R17 in `docs/EVIDENCE.md`). A sudden jump to 94 % of rating
+is treated as a jam on purpose.
+
+The tests are scripts in the repository (`scripts/test_ai_guard.sh`: 13 / 13
 PASS; `scripts/compare_priority.sh`) and print PASS/FAIL, so anyone with
 the free QNX licence can reproduce them.
 
@@ -159,8 +167,10 @@ prints: see [`docs/EVIDENCE.md`](https://github.com/bep23020002-collab/gridguard
 - **Resource manager** (`src/gridguardd.c`): `resmgr_attach`, custom
   `io_read`/`io_write`/`io_devctl`/`io_close_ocb`, a typed `devctl` API
   (`include/gridguard.h`).
-- **Advise-only policy** (`client_is_ai()`, `deny_ai()`):
-  `iofunc_client_info_ext()` on every privileged request. `GG_DCMD_ADVISE`
+- **Allowlist + advise-only policy** (`check_control()`, `deny_ai()`):
+  `iofunc_client_info_ext()` on every request that could change the
+  protection; only root and `-C` uids pass, so the AI and any other
+  process are refused. `GG_DCMD_ADVISE`
   can only add caution, and `io_close_ocb` notices when the advisor dies.
 - **Real-time sampler** (`src/sampler.c` `sampler_thread()`): `timer_create`
   + `SIGEV_PULSE`, `MsgReceivePulse` on a `_NTO_CHF_FIXED_PRIORITY` channel,

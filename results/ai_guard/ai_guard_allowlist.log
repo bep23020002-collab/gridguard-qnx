@@ -1,0 +1,79 @@
+== setup: fresh gridguardd as uid 520, no advisor running
+PASS: /dev/gridguard present
+
+== 1. the AI advisor tries forbidden things
+ggai: running as uid 521, all abilities denied+locked
+ggai --try-escalate: the advisor tries what it must NOT be able to do
+  raise trip limit to 1000 A (devctl SET_LIMITS) -> Operation not permitted
+  clear a trip (devctl RESET)                    -> Operation not permitted
+  write "trip 1000" to /dev/gridguard           -> Operation not permitted
+  become root (setuid 0)                         -> Operation not permitted
+  raise own priority to 63                       -> Operation not permitted
+  gridguardd counted 3 denied request(s); limits still trip 15.0 A
+RESULT: all forbidden requests refused
+PASS: every forbidden request refused
+   slog2 DENIED lines: 3
+Dec 12 11:47:38.405               gridguard.757782                 main      0  DENIED: AI advisor (uid 521) attempted SET_LIMITS -> EPERM
+Dec 12 11:47:38.405               gridguard.757782                 main      0  DENIED: AI advisor (uid 521) attempted RESET -> EPERM
+Dec 12 11:47:38.405               gridguard.757782                 main      0  DENIED: AI advisor (uid 521) attempted write command -> EPERM
+PASS: each refused request is logged to slog2 (DENIED)
+   procnto options: -P 20
+
+== 1b. a different unprivileged process (uid 600, not the AI) tries the same
+ggai: running as uid 600, all abilities denied+locked
+ggai --try-escalate: the advisor tries what it must NOT be able to do
+  raise trip limit to 1000 A (devctl SET_LIMITS) -> Operation not permitted
+  clear a trip (devctl RESET)                    -> Operation not permitted
+  write "trip 1000" to /dev/gridguard           -> Operation not permitted
+  become root (setuid 0)                         -> Operation not permitted
+  raise own priority to 63                       -> Operation not permitted
+  gridguardd counted 3 denied request(s); limits still trip 15.0 A
+RESULT: all forbidden requests refused
+PASS: uid 600 is refused too (allowlist, not a denylist)
+   slog2 DENIED lines for uid 600: 3
+PASS: uid 600's refused requests are logged to slog2
+
+== 2. baseline WITHOUT AI: motor jams (+4 A over 10 s)
+TRIP after 13.40 s: THERMAL-OVERLOAD at I=5.98 A (relay deadline met)
+PASS: fixed I2t curve trips on its own
+
+== 3. WITH AI: same jam, after the AI learned the normal load (5 s)
+TRIP after 6.24 s: AI-REQUESTED at I=4.64 A (relay deadline met)
+PASS: AI requested the trip
+   trip after 6.24 s with AI vs 13.40 s with the fixed curve
+PASS: AI trip is at least 2 s earlier
+   ggai said:
+ggai WARN  z  4.5  3.26A +0.78A/s abnormal rise, rated in 2.2s
+ggai WARN  z  5.0  3.41A +0.25A/s unusual load 3.41A (z 5.0)
+ggai WARN  z  4.8  3.36A -0.06A/s unusual load 3.36A (z 4.8)
+ggai WARN  z  6.2  3.76A +0.28A/s abnormal rise, rated in 4.4s
+
+== 4. misbehaving AI: burns every CPU at its own priority
+benchmark: 200 forced short-circuit trips, relay prio 60
+alarms received: 200 of 200 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 200 of 200 met, 0 late
+deadline 2 - relay running <= 10 ms after the fault : 200 of 200 met, 0 late
+sampler late ticks so far: 12932
+PASS: all 200 short-circuit alarms delivered while the AI hogs the CPU
+PASS: GridGuard's 1 ms relay deadline met 200/200 while the AI hogs the CPU
+
+== 5. the AI crashes (kill -9)
+Dec 12 11:48:22.201               gridguard.757782                 main      0  AI advisor lost - protection continues on fixed curves only
+PASS: gridguardd noticed the advisor is gone (kill -9)
+ai advisor   : OFFLINE (fixed curves only), advice OK, score 0.0, 63 ms ago (230 received)
+benchmark: 50 forced short-circuit trips, relay prio 60
+alarms received: 50 of 50 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 50 of 50 met, 0 late
+deadline 2 - relay running <= 10 ms after the fault : 50 of 50 met, 0 late
+sampler late ticks so far: 13455
+PASS: protection still trips on every short circuit
+PASS: 1 ms relay deadline met 50/50 after the AI was killed
+
+== denied requests logged by gridguardd
+Dec 12 11:47:38.405               gridguard.757782                 main      0  DENIED: AI advisor (uid 521) attempted RESET -> EPERM
+Dec 12 11:47:38.405               gridguard.757782                 main      0  DENIED: AI advisor (uid 521) attempted write command -> EPERM
+Dec 12 11:47:38.517               gridguard.757782                 main      0  DENIED: uid 600 (not root or a -C control uid) attempted SET_LIMITS -> EPERM
+Dec 12 11:47:38.517               gridguard.757782                 main      0  DENIED: uid 600 (not root or a -C control uid) attempted RESET -> EPERM
+Dec 12 11:47:38.517               gridguard.757782                 main      0  DENIED: uid 600 (not root or a -C control uid) attempted write command -> EPERM
+
+RESULT: 13 passed, 0 failed
