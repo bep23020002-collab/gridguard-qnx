@@ -27,11 +27,6 @@ wrong:
 2. **The AI gets its hands on a safety function.** A model that can change
    a trip limit or clear a fault can get it wrong, or be hijacked.
 
-Electrical faults are not a niche risk. In Malaysia, about **60% of house
-fires are blamed on electrical problems** (Fire and Rescue Department of
-Malaysia, The Star, 3 Aug 2025). That is the problem my original GridGuard
-project set out to watch.
-
 ## What I built
 
 **GridGuard for QNX** is a power-protection driver for QNX 8.0 with an AI
