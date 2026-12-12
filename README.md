@@ -2,6 +2,10 @@
 
 ![GridGuard: 200/200 relay deadlines met while the AI hogs every CPU; the AI trips a jamming motor about 7 s earlier; 5/5 AI escalation attempts refused](docs/gallery/01-cover.png)
 
+![The ggweb panel served from QNX 8.0: a simulated motor jam; the AI asks for the trip at 4.54 A, below the 5 A rating; then, with the AI killed, a short circuit still trips at once](docs/img/web-panel.gif)
+
+*Recorded from `ggweb` on the QNX 8.0 VM (`tools/web_capture.py`): a simulated jam, the AI-requested trip, then the AI killed and a short circuit still tripping.*
+
 **Problem.** When a robot joint, a mobile robot's drive or a medical
 cart's motor starts to jam, the current creeps up and the power must be
 cut before wiring and windings overheat. That decision increasingly runs in

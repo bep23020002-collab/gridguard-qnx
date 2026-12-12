@@ -1,0 +1,78 @@
+00:51 cycle 1: 3000 short circuits, 0 without alarm, deadline 1 met 3000, deadline 2 met 3000
+00:53 cycle 2: 6000 short circuits, 0 without alarm, deadline 1 met 6000, deadline 2 met 6000
+00:55 cycle 3: 9000 short circuits, 0 without alarm, deadline 1 met 9000, deadline 2 met 9000
+00:57 cycle 4: 12000 short circuits, 0 without alarm, deadline 1 met 11999, deadline 2 met 12000
+00:58 cycle 5: 15000 short circuits, 0 without alarm, deadline 1 met 14999, deadline 2 met 15000
+01:00 cycle 6: 18000 short circuits, 0 without alarm, deadline 1 met 17998, deadline 2 met 18000
+01:02 cycle 7: 21000 short circuits, 0 without alarm, deadline 1 met 20998, deadline 2 met 21000
+01:04 cycle 8: 24000 short circuits, 0 without alarm, deadline 1 met 23997, deadline 2 met 24000
+01:05 cycle 9: 27000 short circuits, 0 without alarm, deadline 1 met 26997, deadline 2 met 27000
+01:07 cycle 10: 30000 short circuits, 0 without alarm, deadline 1 met 29996, deadline 2 met 30000
+01:09 cycle 11: 33000 short circuits, 0 without alarm, deadline 1 met 32996, deadline 2 met 33000
+01:10 cycle 12: 36000 short circuits, 0 without alarm, deadline 1 met 35995, deadline 2 met 36000
+01:12 cycle 13: 39000 short circuits, 0 without alarm, deadline 1 met 38995, deadline 2 met 39000
+01:14 cycle 14: 42000 short circuits, 0 without alarm, deadline 1 met 41994, deadline 2 met 42000
+01:16 cycle 15: 45000 short circuits, 0 without alarm, deadline 1 met 44994, deadline 2 met 45000
+01:17 cycle 16: 48000 short circuits, 0 without alarm, deadline 1 met 47993, deadline 2 met 48000
+01:19 cycle 17: 51000 short circuits, 0 without alarm, deadline 1 met 50992, deadline 2 met 51000
+01:21 cycle 18: 54000 short circuits, 0 without alarm, deadline 1 met 53991, deadline 2 met 54000
+01:23 cycle 19: 57000 short circuits, 0 without alarm, deadline 1 met 56991, deadline 2 met 57000
+01:24 cycle 20: 60000 short circuits, 0 without alarm, deadline 1 met 59991, deadline 2 met 60000
+01:26 cycle 21: 63000 short circuits, 0 without alarm, deadline 1 met 62991, deadline 2 met 63000
+01:28 cycle 22: 66000 short circuits, 0 without alarm, deadline 1 met 65991, deadline 2 met 66000
+01:30 cycle 23: 69000 short circuits, 0 without alarm, deadline 1 met 68991, deadline 2 met 69000
+01:31 cycle 24: 72000 short circuits, 0 without alarm, deadline 1 met 71991, deadline 2 met 72000
+01:33 cycle 25: 75000 short circuits, 0 without alarm, deadline 1 met 74990, deadline 2 met 75000
+01:35 cycle 26: 78000 short circuits, 0 without alarm, deadline 1 met 77989, deadline 2 met 78000
+01:37 cycle 27: 81000 short circuits, 0 without alarm, deadline 1 met 80989, deadline 2 met 81000
+01:38 cycle 28: 84000 short circuits, 0 without alarm, deadline 1 met 83989, deadline 2 met 84000
+01:40 cycle 29: 87000 short circuits, 0 without alarm, deadline 1 met 86989, deadline 2 met 87000
+01:42 cycle 30: 90000 short circuits, 0 without alarm, deadline 1 met 89989, deadline 2 met 90000
+01:44 cycle 31: 93000 short circuits, 0 without alarm, deadline 1 met 92989, deadline 2 met 93000
+01:45 cycle 32: 96000 short circuits, 0 without alarm, deadline 1 met 95989, deadline 2 met 96000
+01:47 cycle 33: 99000 short circuits, 0 without alarm, deadline 1 met 98989, deadline 2 met 99000
+01:49 cycle 34: 102000 short circuits, 0 without alarm, deadline 1 met 101988, deadline 2 met 102000
+01:51 cycle 35: 105000 short circuits, 0 without alarm, deadline 1 met 104988, deadline 2 met 105000
+01:52 cycle 36: 108000 short circuits, 0 without alarm, deadline 1 met 107987, deadline 2 met 108000
+01:54 cycle 37: 111000 short circuits, 0 without alarm, deadline 1 met 110987, deadline 2 met 111000
+01:56 cycle 38: 114000 short circuits, 0 without alarm, deadline 1 met 113987, deadline 2 met 114000
+01:57 cycle 39: 117000 short circuits, 0 without alarm, deadline 1 met 116987, deadline 2 met 117000
+01:59 cycle 40: 120000 short circuits, 0 without alarm, deadline 1 met 119987, deadline 2 met 120000
+02:01 cycle 41: 123000 short circuits, 0 without alarm, deadline 1 met 122987, deadline 2 met 123000
+02:03 cycle 42: 126000 short circuits, 0 without alarm, deadline 1 met 125987, deadline 2 met 126000
+02:04 cycle 43: 129000 short circuits, 0 without alarm, deadline 1 met 128987, deadline 2 met 129000
+02:06 cycle 44: 132000 short circuits, 0 without alarm, deadline 1 met 131987, deadline 2 met 132000
+02:08 cycle 45: 135000 short circuits, 0 without alarm, deadline 1 met 134987, deadline 2 met 135000
+02:10 cycle 46: 138000 short circuits, 0 without alarm, deadline 1 met 137987, deadline 2 met 138000
+02:11 cycle 47: 141000 short circuits, 0 without alarm, deadline 1 met 140987, deadline 2 met 141000
+02:13 cycle 48: 144000 short circuits, 0 without alarm, deadline 1 met 143987, deadline 2 met 144000
+02:15 cycle 49: 147000 short circuits, 0 without alarm, deadline 1 met 146986, deadline 2 met 147000
+02:17 cycle 50: 150000 short circuits, 0 without alarm, deadline 1 met 149986, deadline 2 met 150000
+02:18 cycle 51: 153000 short circuits, 0 without alarm, deadline 1 met 152985, deadline 2 met 153000
+02:20 cycle 52: 156000 short circuits, 0 without alarm, deadline 1 met 155985, deadline 2 met 156000
+02:22 cycle 53: 159000 short circuits, 0 without alarm, deadline 1 met 158984, deadline 2 met 159000
+02:24 cycle 54: 162000 short circuits, 0 without alarm, deadline 1 met 161984, deadline 2 met 162000
+02:25 cycle 55: 165000 short circuits, 0 without alarm, deadline 1 met 164984, deadline 2 met 165000
+02:27 cycle 56: 168000 short circuits, 0 without alarm, deadline 1 met 167984, deadline 2 met 168000
+02:29 cycle 57: 171000 short circuits, 0 without alarm, deadline 1 met 170984, deadline 2 met 171000
+02:31 cycle 58: 174000 short circuits, 0 without alarm, deadline 1 met 173984, deadline 2 met 174000
+02:32 cycle 59: 177000 short circuits, 0 without alarm, deadline 1 met 176984, deadline 2 met 177000
+02:34 cycle 60: 180000 short circuits, 0 without alarm, deadline 1 met 179984, deadline 2 met 180000
+02:36 cycle 61: 183000 short circuits, 0 without alarm, deadline 1 met 182984, deadline 2 met 183000
+02:37 cycle 62: 186000 short circuits, 0 without alarm, deadline 1 met 185984, deadline 2 met 186000
+02:39 cycle 63: 189000 short circuits, 0 without alarm, deadline 1 met 188984, deadline 2 met 189000
+02:41 cycle 64: 192000 short circuits, 0 without alarm, deadline 1 met 191984, deadline 2 met 192000
+02:43 cycle 65: 195000 short circuits, 0 without alarm, deadline 1 met 194984, deadline 2 met 195000
+02:44 cycle 66: 198000 short circuits, 0 without alarm, deadline 1 met 197984, deadline 2 met 198000
+02:46 cycle 67: 201000 short circuits, 0 without alarm, deadline 1 met 200984, deadline 2 met 201000
+02:48 cycle 68: 204000 short circuits, 0 without alarm, deadline 1 met 203984, deadline 2 met 204000
+02:50 cycle 69: 207000 short circuits, 0 without alarm, deadline 1 met 206984, deadline 2 met 207000
+
+SOAK RESULT (20 ms faults): 69 cycles, 207000 forced short circuits, alarms missing: 0,
+  deadline 1 (relay <= 1 ms after detection) met 206984 / 207000,
+  deadline 2 (relay <= 10 ms after the fault) met 207000 / 207000
+  idle: 69000 faults, 0 without alarm, deadline 1 met 69000, deadline 2 met 69000
+  load: 69000 faults, 0 without alarm, deadline 1 met 68991, deadline 2 met 69000
+  hog: 69000 faults, 0 without alarm, deadline 1 met 68993, deadline 2 met 69000
+  details of every imperfect round: /tmp/gg_soak/misses.log
+  AI advisor crashes survived: 1

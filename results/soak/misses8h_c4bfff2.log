@@ -1,0 +1,462 @@
+== cycle 1 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 3463644
+== cycle 13 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 3988348
+== cycle 15 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 4101540
+== cycle 24 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 4509997
+== cycle 28 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 4690820
+== cycle 29 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 4715465
+== cycle 30 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 4762238
+== cycle 34 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 4944022
+== cycle 38 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 5125421
+== cycle 46 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 5507515
+== cycle 53 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 5824407
+== cycle 54 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 5870093
+== cycle 75 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 6818339
+== cycle 77 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 6888269
+== cycle 88 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 7401887
+== cycle 89 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 998 of 1000 met, 2 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 7447288
+== cycle 97 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 7789615
+== cycle 98 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 998 of 1000 met, 2 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 7835299
+== cycle 106 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 8218292
+== cycle 109 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 8352536
+== cycle 117 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 8691599
+== cycle 123 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 8961803
+== cycle 129 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 9231195
+== cycle 131 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 9342644
+== cycle 133 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 9412916
+== cycle 140 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 9730790
+== cycle 140 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 9752340
+== cycle 149 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 10136790
+== cycle 151 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 10227713
+== cycle 156 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 10453368
+== cycle 162 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 10742204
+== cycle 170 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 11102848
+== cycle 171 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 11127621
+== cycle 172 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 11194436
+== cycle 176 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 11353705
+== cycle 180 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 11535376
+== cycle 182 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 11624986
+== cycle 186 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 11807123
+== cycle 187 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 11853059
+== cycle 189 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 11944465
+== cycle 192 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 12102142
+== cycle 196 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 12263289
+== cycle 197 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 12330572
+== cycle 201 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 12490568
+== cycle 201 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 12512401
+== cycle 202 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 12536542
+== cycle 203 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 12582854
+== cycle 206 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 12718706
+== cycle 209 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 12853846
+== cycle 211 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 12964932
+== cycle 212 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 13009698
+== cycle 213 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 13054152
+== cycle 218 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 13258745
+== cycle 218 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 13280152
+== cycle 221 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 13415396
+== cycle 222 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 13439993
+== cycle 223 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 13506781
+== cycle 224 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 13531328
+== cycle 225 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 13593680
+== cycle 226 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 13617529
+== cycle 227 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 13661101
+== cycle 235 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 14033738
+== cycle 236 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 14079284
+== cycle 240 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 14239933
+== cycle 249 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 14647896
+== cycle 249 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 14669386
+== cycle 252 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 14806440
+== cycle 253 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 14831473
+== cycle 254 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 14877378
+== cycle 259 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 15122534
+== cycle 260 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 15167797
+== cycle 265 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 15393754
+== cycle 266 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 15417998
+== cycle 267 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 15484820
+== cycle 274 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 15781709
+== cycle 276 phase load
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 15873042
+== cycle 276 phase hog
+benchmark: 1000 forced short-circuit trips, relay prio 60
+alarms received: 1000 of 1000 (0 MISSED)
+deadline 1 - relay running <= 1000 us after detection : 999 of 1000 met, 1 late
+deadline 2 - relay running <= 10 ms after the fault : 1000 of 1000 met, 0 late
+sampler late ticks so far: 15894299

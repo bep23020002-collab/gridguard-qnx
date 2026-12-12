@@ -10,7 +10,7 @@
       says "Narrated with text-to-speech."
 - [ ] Best Codelab/Tutorial field (a separate field):
       https://github.com/bep23020002-collab/gridguard-qnx/blob/main/docs/tutorial.md
-- [ ] Gallery: upload the images in `docs/gallery/` (cover image first).
+- [ ] Gallery: upload the 3:2 images in `docs/gallery/devpost/`, in file-name order (cover first).
 - [ ] The "Built during the submission period" section is in the description.
 - [ ] Press **Submit** before 2026-12-16 03:00 Malaysia time (2026-12-15
       2:00 pm ET).

@@ -267,8 +267,9 @@ and can change.
 - **AI coding assistant:** I built this with Claude as a pair programmer
   (allowed per the organisers on the forum). Every result comes from a run
   on QNX 8.0.
-- **Video:** the narration is AI text-to-speech. Everything on screen is
-  real, recorded on the QNX 8.0 VM and my own GridGuard board.
+- **Video:** the narration is AI text-to-speech. All terminal and web
+  panel footage is real, recorded on the QNX 8.0 VM, and the opening clip
+  is my own GridGuard board; the slides are diagrams.
 
 ## Built with
 

@@ -6,3 +6,5 @@ build/
 data/
 *.log
 __pycache__/
+# published soak-test logs (counts only)
+!results/soak/*.log
