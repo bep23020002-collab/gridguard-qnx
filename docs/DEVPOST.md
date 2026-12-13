@@ -16,6 +16,18 @@ a trip or raise its own priority is refused, and GridGuard met its own
 relay deadline in 200 of 200 forced short circuits while the AI burned
 every CPU core.
 
+**Most safety gates check the AI's commands. GridGuard checks the current.**
+A jammed motor draws current whatever the software commanded, so GridGuard
+still trips when the controller and the AI are both wrong. In a live test
+on 230 V, my own GridGuard board streamed its real current into QNX, and
+when QNX tripped, the board's relay cut the load.
+
+| What is real | What stands in |
+|---|---|
+| QNX 8.0 (in a VM), all driver, AI and test code, every number in the tables below | a robot motor: simulated in the jam tests; a desk fan in the live test |
+| 230 V current from my GridGuard board (ESP32 + PZEM-004T), 3 months of its readings | the live-test rating, lowered to 0.165 A so the fan's top speed counts as an overload |
+| the live trip: QNX decides, the board's relay opens, the fan stops | the path to the relay: QNX VM → Windows UDP relay → Wi-Fi → ESP32, about 2 s end to end, not a timing claim |
+
 ## The problem
 
 When a robot joint, a delivery robot's or AMR's drive, or a medical cart's
