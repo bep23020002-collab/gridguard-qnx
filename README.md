@@ -3,6 +3,8 @@
 **When a robot's motor jams, who cuts the power within 1 ms, and makes
 sure the AI can't stop it?**
 
+**Demo video (2:59): https://youtu.be/dhelz_nxLhI** · Devpost: https://devpost.com/software/gridguard-for-qnx
+
 ![GridGuard: 200/200 relay deadlines met while the AI hogs every CPU; the AI trips a jamming motor about 7 s earlier; 5/5 AI escalation attempts refused](docs/gallery/01-cover.png)
 
 ![The ggweb panel served from QNX 8.0: a simulated motor jam; the AI asks for the trip at 4.54 A, below the 5 A rating; then, with the AI killed, a short circuit still trips at once](docs/img/web-panel.gif)
@@ -536,7 +538,7 @@ and timeline: [`results/live_trip/`](results/live_trip/).
 (The date in `uname` and on the boot console, 2026/10/30, is the build date of the QNX 8.0 kernel itself, not when this was run.)
 
 
-Demo video: TODO (YouTube link).
+Demo video (2:59): https://youtu.be/dhelz_nxLhI
 
 ## Limitations and next steps
 
