@@ -102,8 +102,8 @@ static int drop_privileges(uid_t uid, gid_t gid)
     /* Deny every ability, in both the root and the non-root domain, and
      * lock the decision so it cannot be undone later. */
     int rc = procmgr_ability(0,
-        PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL);
+        PROCMGR_ADN_ROOT | PROCMGR_ADN_NONROOT |
+        PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL);
     if (rc != EOK) {
         fprintf(stderr, "pulseloop: procmgr_ability: %s\n", strerror(rc));
         return -1;

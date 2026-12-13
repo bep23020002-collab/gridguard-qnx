@@ -120,8 +120,8 @@ setuid(uid);
 
 /* 2. deny every ability, as root and as non-root, and lock that choice */
 procmgr_ability(0,
-    PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL,
-    PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL);
+    PROCMGR_ADN_ROOT | PROCMGR_ADN_NONROOT |
+    PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL);
 ```
 
 `PROCMGR_AID_EOL` with `PROCMGR_AOP_DENY` applies the operation to every ability. `PROCMGR_AOP_LOCK` stops the process from changing the setting later. After this, the process cannot get root back, spawn privileged programs, map physical memory or attach to the path space.

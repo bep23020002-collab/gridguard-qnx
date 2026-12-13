@@ -144,8 +144,8 @@ static void drop_privileges(const char *ug)
         }
     }
     procmgr_ability(0,
-        PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL);
+        PROCMGR_ADN_ROOT | PROCMGR_ADN_NONROOT |
+        PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL);
 }
 
 int main(int argc, char **argv)

@@ -51,12 +51,13 @@ int main(int argc, char **argv)
         }
     }
     int rc = procmgr_ability(0,
-        PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL);
+        PROCMGR_ADN_ROOT | PROCMGR_ADN_NONROOT |
+        PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_EOL);
     if (rc != EOK)
         fprintf(stderr, "untrusted: procmgr_ability: %s\n", strerror(rc));
-    printf("untrusted: running as uid %d, all abilities denied+locked\n",
-           (int)getuid());
+    else
+        printf("untrusted: running as uid %d, all abilities denied+locked\n",
+               (int)getuid());
 
     /* 2. Try to become root again. */
     int e_root = (setuid(0) == -1) ? errno : EOK;
