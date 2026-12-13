@@ -11,3 +11,4 @@ __pycache__/
 !results/ai_guard/*.log
 !results/tripout/*.log
 !results/live_trip/*.log
+!results/ability_fix/*.log

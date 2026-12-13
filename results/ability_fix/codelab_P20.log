@@ -1,0 +1,29 @@
+$ /tmp/untrusted
+untrusted: running as uid 521, all abilities denied+locked
+  become root (setuid 0)            -> Operation not permitted
+  raise own priority to 63 (FIFO)   -> Operation not permitted
+  highest priority it can take      -> 19 (below the loop's 50)
+RESULT: PASS - cannot become root, cannot outrank the loop
+(exit 0)
+
+$ /tmp/pulseloop &
+pulseloop: loop thread created at priority 50 (_NTO_CHF_FIXED_PRIORITY channel), now uid 520, all abilities denied+locked
+pulseloop: loop thread priority after 1000 ticks: 50 -> PASS (kept its priority)
+$ pidin -p pulseloop
+     pid tid name                         prio STATE          Blocked                     
+ 2306076   1 tmp/pulseloop                 10r JOIN           2                           
+ 2306076   2 tmp/pulseloop                 50f RECEIVE        1                           
+
+$ /tmp/pulseloop -n &
+pulseloop: loop thread created at priority 50 (plain channel), now uid 520, all abilities denied+locked
+pulseloop: loop thread priority after 1000 ticks: 19 -> FAIL (pulse priority was clamped)
+$ pidin -p pulseloop
+     pid tid name                         prio STATE          Blocked                     
+ 2355228   1 tmp/pulseloop                 10r JOIN           2                           
+ 2355228   2 tmp/pulseloop                 19f RECEIVE        1                           
+
+$ pidin -p 1 arg
+     pid Arguments
+       1 procnto-smp-instr -mr -d 0777 -u 0777 -P 20 
+
+leftover pulseloop:
