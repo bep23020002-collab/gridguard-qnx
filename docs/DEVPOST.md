@@ -39,6 +39,13 @@ wrong:
 | an **AI that can never switch the safety function off** | only root and allowlisted uids may change a limit or clear a trip; the AI's attempts get `EPERM` and are logged; if the AI dies, the fixed curves carry on |
 | to **cut real power**, not just show a state | live test: my GridGuard board streams real 230 V readings into QNX; QNX trips on its thermal curve and `gridguardd -T` sends OPEN; the board's relay cuts a fan about 2 s later (rating lowered to 0.165 A for the demo; see [Live trip](https://github.com/bep23020002-collab/gridguard-qnx/blob/main/results/live_trip/README.md)) |
 
+Tripping below the rating does not mean nuisance trips: the AI asks for a
+trip only when the current is abnormal for this load **and still rising**.
+In the unit tests, 10 minutes of normal load, a 200 ms motor inrush and an
+appliance switching on produced **no trip request**. Against a standard
+IEC class-10 motor-protection curve, the same simulated jam is tripped by
+the AI after **5.4 s** instead of **294.8 s**.
+
 ## What I built
 
 **GridGuard for QNX** is a power-protection driver for QNX 8.0 with an AI

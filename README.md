@@ -9,6 +9,10 @@ sure the AI can't stop it?**
 
 *Recorded from `ggweb` on the QNX 8.0 VM (`tools/web_capture.py`): a simulated jam, the AI-requested trip, then the AI killed and a short circuit still tripping.*
 
+![Live on 230 V: a desk fan on my GridGuard board; QNX trips 1.3 s after the fan goes to high, sends OPEN, and the board's contactor cuts the fan](docs/gallery/devpost/03b-live-trip.png)
+
+*Live on real 230 V: my GridGuard board streams its readings into QNX; when QNX trips, the board's contactor cuts the fan (rating lowered for the demo; [details](#live-trip-qnx-opens-a-real-relay)).*
+
 | A robot needs | GridGuard on QNX 8.0 does |
 |---|---|
 | an **emergency stop** that the rest of the software cannot delay | the relay thread runs **within 1 ms** of a detected short circuit: 200 / 200 while the AI hogs every CPU |
@@ -536,8 +540,12 @@ Demo video: TODO (YouTube link).
 
 ## Limitations and next steps
 
-* Tested on a VM only (no Pi 5 available yet). Next: read the INA219 over
-  I²C directly on a Raspberry Pi 5 and drive a real relay GPIO from `ggmon`.
+* QNX runs in a VM (no Pi 5 available yet). Real current and a real relay
+  are reached over the network: my GridGuard board streams its readings
+  in and opens its contactor on QNX's OPEN ([Live trip](#live-trip-qnx-opens-a-real-relay)),
+  which takes seconds end to end. Next: read the sensor directly on a
+  Raspberry Pi 5 and drive the relay from a GPIO, so the 1 ms deadline
+  covers the whole path.
 * Run the same tests on bare metal (Raspberry Pi 5).
 * Feed the existing GridGuard web dashboard from `/dev/gridguard`.
 
