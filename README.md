@@ -518,7 +518,7 @@ The load was a small desk fan, so the rating was **lowered for the demo**
 | 34.27 | **QNX trips** (THERMAL-OVERLOAD); the relay log shows OPEN forwarded to the board 5 times |
 | 36.5 | **0.000 A**: contactor open, fan stopped (includes the meter's 0.5–1 s refresh) |
 
-QNX decided; the board's ESP32 carried it out. The board's own 1.0 A
+In live mode the 1 kHz sampler re-reads the newest meter value, which the PZEM refreshes about every 0.5–1 s, so the 1 kHz figure describes the protection loop, not the sensor. QNX decided; the board's ESP32 carried it out. The board's own 1.0 A
 protection never came near (the fan peaked at 0.186 A), and the AI advisor
 stayed at "ok": this trip came from the fixed thermal curve. The 1 ms
 deadline elsewhere in this README is QNX's internal relay thread; this
