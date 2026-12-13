@@ -95,7 +95,7 @@ static void do_status(int c)
     jstr(reason, sizeof reason, s.ai_reason);
     int n = snprintf(body, sizeof body,
         "{\"state\":\"%s\",\"trip_reason\":\"%s\",\"current_a\":%.3f,"
-        "\"voltage_v\":%.2f,\"thermal_pct\":%.2f,\"rated_a\":%.2f,"
+        "\"voltage_v\":%.2f,\"thermal_pct\":%.2f,\"rated_a\":%.3f,"
         "\"trip_a\":%.2f,\"samples\":%llu,\"trip_count\":%u,"
         "\"ai_online\":%s,\"ai_advice\":\"%s\",\"ai_score\":%.2f,"
         "\"ai_reason\":\"%s\",\"ai_denied\":%u,\"source\":\"%s\",\"tripout\":%s}",

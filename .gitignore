@@ -10,3 +10,4 @@ __pycache__/
 !results/soak/*.log
 !results/ai_guard/*.log
 !results/tripout/*.log
+!results/live_trip/*.log

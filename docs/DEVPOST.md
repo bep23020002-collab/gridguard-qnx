@@ -37,6 +37,7 @@ wrong:
 | an **emergency stop** that the rest of the software cannot delay | the relay thread runs **within 1 ms** of a detected short circuit: 200 / 200 while the AI hogs every CPU |
 | to **stop a stalling motor** before its windings overheat | the AI spots the jam and asks for the trip about **7 s before** the fixed thermal curve (simulator: 5.8 s vs about 13 s) |
 | an **AI that can never switch the safety function off** | only root and allowlisted uids may change a limit or clear a trip; the AI's attempts get `EPERM` and are logged; if the AI dies, the fixed curves carry on |
+| to **cut real power**, not just show a state | live test: my GridGuard board streams real 230 V readings into QNX; QNX trips on its thermal curve and `gridguardd -T` sends OPEN; the board's relay cuts a fan about 2 s later (rating lowered to 0.165 A for the demo; see [Live trip](https://github.com/bep23020002-collab/gridguard-qnx/blob/main/results/live_trip/README.md)) |
 
 ## What I built
 
@@ -101,6 +102,7 @@ a 50 Hz cycle).
 | Same simulated jam against a **standard IEC class-10 motor-protection curve** (`-c class10`) | class-10 curve alone: **294.8 s**; with the AI: **5.4 s** |
 | Kernel trace (tracelogger) while the AI hogs every CPU | the AI's thread goes READY, GridGuard's relay thread RUNS; 5 / 5 deadlines met |
 | Same code with the protection at the load's priority (10) instead of 50/60, every CPU busy | 1 ms deadline met only **35–40 / 200** times (10 ms deadline: 191–195 / 200), instead of 200 / 200 for both |
+| **Live:** my board's real 230 V readings streamed into QNX, a fan as the load, rating lowered to 0.165 A for the demo, `gridguardd -T` | fan switched to high (0.186 A): QNX tripped on its thermal curve about 1.5 s later, sent OPEN, and the board's contactor cut the fan; current 0 about 2.2 s after the trip (meter refresh included) |
 | One real day from my board replayed into QNX at 60×, SYNTHETIC overload on top | real data judged normal; the AI asked for the trip at 11.8 A, before the 13 A rating; a SYNTHETIC short tripped at once |
 | Soak test: 3 phases per cycle (idle / every CPU busy / AI hogging every CPU), AI killed and restarted every cycle | 8 h overnight: 846,000 forced short circuits, **11 alarms missing** (about 1 in 77,000), 10 ms deadline met 845,988; 2 h rerun with miss diagnostics: 207,000, **0 missing**, 10 ms deadline met **207,000 / 207,000**; 8 h with miss diagnostics: 828,000, **0 missing**, 10 ms deadline met **828,000 / 828,000**. Same driver code in all three runs; the cause of the first night's 11 misses is not yet found. Details and logs: `docs/SOAK.md` |
 
@@ -112,7 +114,7 @@ rating, normal load and motor inrush only get a warning or nothing
 is treated as a jam on purpose.
 
 The tests are scripts in the repository (`scripts/test_ai_guard.sh`: 13 / 13
-PASS; `scripts/compare_priority.sh`) and print PASS/FAIL, so anyone with
+PASS; `scripts/test_tripout.sh`: 5 / 5 PASS; `scripts/compare_priority.sh`) and print PASS/FAIL, so anyone with
 the free QNX licence can reproduce them.
 
 **A hardening step the tests found.** The first escalation run showed my
@@ -285,8 +287,10 @@ and can change.
   (allowed per the organisers on the forum). Every result comes from a run
   on QNX 8.0.
 - **Video:** the narration is AI text-to-speech. All terminal and web
-  panel footage is real, recorded on the QNX 8.0 VM, and the opening clip
-  is my own GridGuard board; the slides are diagrams.
+  panel footage is real, recorded on the QNX 8.0 VM; the board clips (my
+  own GridGuard board, and the live trip filmed on my phone) are real; the
+  slides are diagrams. In the live trip the rating was lowered to 0.165 A
+  so a desk fan's top speed counts as an overload.
 
 ## Built with
 

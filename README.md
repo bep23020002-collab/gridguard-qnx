@@ -14,6 +14,7 @@ sure the AI can't stop it?**
 | an **emergency stop** that the rest of the software cannot delay | the relay thread runs **within 1 ms** of a detected short circuit: 200 / 200 while the AI hogs every CPU |
 | to **stop a stalling motor** before its windings overheat | the AI spots the jam and asks for the trip about **7 s before** the fixed thermal curve (simulator: 5.8 s vs about 13 s) |
 | an **AI that can never switch the safety function off** | only root and allowlisted uids may change a limit or clear a trip; the AI's attempts get `EPERM` and are logged; if the AI dies, the fixed curves carry on |
+| to **cut real power**, not just show a state | live test: my GridGuard board streams real 230 V readings into QNX; QNX trips on its thermal curve and `gridguardd -T` sends OPEN; the board's relay cuts a fan about 2 s later (rating lowered to 0.165 A for the demo; see [Live trip](#live-trip-qnx-opens-a-real-relay)) |
 
 **Problem.** When a robot joint, a mobile robot's drive or a medical
 cart's motor starts to jam, the current creeps up and the power must be
@@ -34,9 +35,11 @@ a fast one that learns this load's normal 1 kHz current in its first 5 s
 and spots a jamming motor seconds before the fixed thermal curve would
 (shown on the built-in simulator), and a slow one trained offline on about
 20 days of real readings (recorded over three months) from my own GridGuard board, which flags a 10 s
-reading that is unusual for that time of day. The same protection logic has been checked on real
-current: GridGuard started as my ESP32 final-year project, and that board
-has measured a socket in my home since July. QNX keeps the AI on a leash: it
+reading that is unusual for that time of day. It also runs on real
+current: GridGuard started as my ESP32 final-year project, that board has
+measured a socket in my home since July, and in a live test it streamed its
+readings into QNX and opened its own relay when QNX tripped
+([Live trip](#live-trip-qnx-opens-a-real-relay)). QNX keeps the AI on a leash: it
 may only **WARN** or **REQUEST a trip**, never raise a limit or clear a
 fault, and its crash or CPU hogging doesn't make the protection miss its
 deadlines (see [AI on a leash](#ai-on-a-leash)).
@@ -54,7 +57,7 @@ dashboard (not included); the QNX driver, the AI advisor, the privilege
 model, the boot image, the training pipeline and all tests are new.
 
 ```
- ESP32 + INA219 ──UDP──┐                          QNX 8.0 target
+ ESP32 + PZEM-004T ─UDP┐                          QNX 8.0 target
  (or tools/udp_sender) │   ┌──────── gridguardd (resource manager, uid 520) ─────┐
  or built-in sim       └──►│ gg-udp thread ─► latest V,I (+ stale watchdog)       │
                            │                    │                                │
@@ -268,9 +271,11 @@ tests/test_ggai_model.c    host unit tests for the model (make test)
 tools/train_ggai.py        train the real-data profile (stdlib Python)
 tools/ggai_profile.h       generated profile compiled into ggai
 tools/replay_csv.py        replay dashboard CSV exports into QNX over UDP
+tools/udp_relay.py         Windows host: board UDP -> QNX VM, and OPEN back to the board (-T)
 tests/test_ggai_profile.c  C vs Python parity test for the profile
 docs/TRAINING.md           how to train on real data (Windows steps)
 scripts/test_ai_guard.sh   on-target acceptance test for the AI leash
+scripts/test_tripout.sh    on-target test of the trip output (-T)
 scripts/compare_priority.sh  same code at real-time vs "flat" priorities
 tools/udp_sender.py        PC stand-in for the ESP32 node (scenario keys)
 firmware/esp32_udp_sender  Arduino sketch: ESP32 + INA219 -> UDP
@@ -488,6 +493,37 @@ before the sampler saw it.
 The relay deadlines are counted separately and held. We think VirtualBox
 does not deliver a 1 kHz guest timer evenly, but have not proven it; the
 same test on bare metal (Raspberry Pi 5) is the next step.
+
+## Live trip: QNX opens a real relay
+
+The simulator shows the timing; this shows the whole chain on real 230 V
+hardware. My GridGuard board (ESP32 + PZEM-004T V3, 100 A external CT,
+contactor) sends its readings to the QNX VM over UDP at 50 packets/s,
+through a small relay on the Windows host ([`tools/udp_relay.py`](tools/udp_relay.py)).
+With `gridguardd -T <relay>:5006:<token>`, every trip also sends
+`OPEN,<token>,<reason>,<n>` back to the board, which opens its contactor.
+There is no "close" message: the network can only make the circuit safer.
+
+The load was a small desk fan, so the rating was **lowered for the demo**
+(`-r 0.165 -k 0.01`) to make its top speed an overload:
+
+| t (s) | what happened (from `results/live_trip/W_trip.jsonl`) |
+|---|---|
+| 0–32.6 | fan on low, 0.156 A, NORMAL |
+| 32.95 | switched to high, 0.186 A, OVERLOAD, thermal budget filling |
+| 34.27 | **QNX trips** (THERMAL-OVERLOAD); the relay log shows OPEN forwarded to the board 5 times |
+| 36.5 | **0.000 A**: contactor open, fan stopped (includes the meter's 0.5–1 s refresh) |
+
+QNX decided; the board's ESP32 carried it out. The board's own 1.0 A
+protection never came near (the fan peaked at 0.186 A), and the AI advisor
+stayed at "ok": this trip came from the fixed thermal curve. The 1 ms
+deadline elsewhere in this README is QNX's internal relay thread; this
+end-to-end path through Wi-Fi, the meter and a contactor takes seconds and
+is not a timing claim. `scripts/test_tripout.sh` checks `-T` on the target
+(5 / 5 PASS, [`results/tripout/`](results/tripout/)). The board-side
+firmware change sits behind a build switch that is off by default in my
+final-year-project firmware, which is not part of this repository. Data
+and timeline: [`results/live_trip/`](results/live_trip/).
 
 ## Proof it runs on QNX 8.0
 
