@@ -29,6 +29,12 @@ software, on the same CPU as the robot's UI, networking and now AI. If the
 protection waits behind them, or if the AI gets to change a trip limit, the
 device is less safe than the bimetal strip it replaced.
 
+> "Yes, a motor can overheat or burn out due to mechanical jamming or overloading. If the protection doesn't work fast enough, the winding can get damaged, resulting in motor repair or replacement and production downtime."
+>
+> "Not always. A normal circuit breaker may not trip fast enough during a motor jam. It depends on its trip characteristics and rating. A dedicated motor protection relay or overload protection is better for protecting the motor."
+>
+> *An Associate Professor at UTS (University of Technology Sarawak), asked whether motors jam or burn out, and whether a normal circuit breaker trips in time*
+
 **What I built.** A motor power-protection layer for **QNX 8.0**. It runs as a user-space **resource manager** that exposes the
 circuit as `/dev/gridguard`, samples at 1 kHz from a kernel timer pulse, and
 pushes trip alarms to the relay controller through **kernel message

@@ -42,6 +42,12 @@ wrong:
 2. **The AI gets its hands on a safety function.** A model that can change
    a trip limit or clear a fault can get it wrong, or be hijacked.
 
+> "Yes, a motor can overheat or burn out due to mechanical jamming or overloading. If the protection doesn't work fast enough, the winding can get damaged, resulting in motor repair or replacement and production downtime."
+>
+> "Not always. A normal circuit breaker may not trip fast enough during a motor jam. It depends on its trip characteristics and rating. A dedicated motor protection relay or overload protection is better for protecting the motor."
+>
+> *An Associate Professor at UTS (University of Technology Sarawak), asked whether motors jam or burn out, and whether a normal circuit breaker trips in time*
+
 ## What a robot needs, and what GridGuard does
 
 | A robot needs | GridGuard on QNX 8.0 does |
